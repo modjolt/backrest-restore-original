@@ -19,7 +19,7 @@ curl -fsSL https://github.com/modjolt/backrest-restore-original/releases/downloa
 
 Stop Backrest, keep your old binary, put `backrest/backrest` in its place and start it again. Your config and operation history stay as they are, and `backrest --version` says `v1.15.1-modjolt.1`. [All downloads](https://github.com/modjolt/backrest-restore-original/releases/latest): Linux (x64, ARM64, ARMv7) and macOS (Apple silicon and Intel). No Docker image.
 
-**Asked for in** [backrest #118](https://github.com/garethgeorge/backrest/issues/118).
+**Asked for in** [backrest #118](https://github.com/garethgeorge/backrest/issues/118) ([our answer](https://github.com/garethgeorge/backrest/issues/118#issuecomment-7838082359)).
 
 ## Install
 
