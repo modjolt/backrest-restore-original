@@ -11,6 +11,14 @@ Put files from a snapshot straight back where they were backed up, instead of in
 
 [Asked for since February 2024](https://github.com/garethgeorge/backrest/issues/118) (25 thumbs-up). The maintainer held back to avoid accidental overwrites of live data without a clear confirmation and `--overwrite` control, and wrote on 6 December 2026 that explicit overwrite-mode and restore-to-original-path options are the way to add it. This mod is built that way.
 
+**Get it.** One file in place of your Backrest binary. On Linux x64:
+
+```bash
+curl -fsSL https://github.com/modjolt/backrest-restore-original/releases/download/v1/backrest_linux_amd64.tar.gz | tar xz
+```
+
+Stop Backrest, keep your old binary, put `backrest/backrest` in its place and start it again. Your config and operation history stay as they are, and `backrest --version` says `v1.15.1-modjolt.1`. [All downloads](https://github.com/modjolt/backrest-restore-original/releases/latest): Linux (x64, ARM64, ARMv7) and macOS (Apple silicon and Intel). No Docker image.
+
 **Asked for in** [backrest #118](https://github.com/garethgeorge/backrest/issues/118).
 
 ## Install
