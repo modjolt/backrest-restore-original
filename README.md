@@ -3,7 +3,7 @@
 <!-- modjolt:generated start -->
 <img src="images/modjolt-mark.png" alt="ModJolt" width="160">
 
-**Official ModJolt mod.** Not endorsed by Backrest's maintainers.
+**Official [ModJolt](https://github.com/modjolt/modjolt) mod.** ModJolt: you describe the feature you want in an app, Claude Code builds it, and ModJolt keeps it working when the app updates. Not endorsed by Backrest's maintainers.
 
 ![Backrest's restore dialog for a photos folder: Restore to set to Original location, Existing files set to Replace if changed, with the note that files not in the snapshot are left alone](images/restore-original.png)
 
