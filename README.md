@@ -62,7 +62,7 @@ The restore dialog gets a **Restore to** choice: **A new folder** (the default, 
 | macOS | Native. | 2026-12-18, on a Mac. Code: Backrest v1.15.1, mod tree `db684d03d62454b49175dea90686dc9f6302ee6a`. Evidence: `restore-original/images/restore-original.png` in that tree. Checks: `restore-original` and `new-folder-unchanged`. |
 | Linux | The app can run on Linux. | Not recorded. |
 
-Needs Go 1.27 or newer and Node.js with pnpm for the web interface. The checks need restic 0.20 or newer.
+Checked with Node.js 24. Needs Go 1.27 or newer and Node.js with pnpm for the web interface. The checks need restic 0.20 or newer.
 
 ## Licence
 
