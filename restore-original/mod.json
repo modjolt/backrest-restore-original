@@ -1,0 +1,123 @@
+{
+  "apexMod": 2,
+  "minEngine": "0.1.0",
+  "madeWith": "0.4.0-rc.6",
+  "id": "restore-original",
+  "title": "Restore files from a snapshot to where they were backed up, with an explicit…",
+  "app": "garethgeorge/backrest",
+  "upstream": "https://github.com/garethgeorge/backrest",
+  "base": {
+    "ref": "v1.15.1",
+    "sha": "528cd166e7529e32f0d82f5c1882160c52d2a082"
+  },
+  "requires": [],
+  "checks": [
+    {
+      "name": "restore-original",
+      "run": "python3 \"$MODJOLT_CHECKS/restore.py\" original"
+    },
+    {
+      "name": "new-folder-unchanged",
+      "run": "python3 \"$MODJOLT_CHECKS/restore.py\" stock"
+    }
+  ],
+  "files": [
+    "gen/go/v1/operations.pb.go",
+    "gen/go/v1/service.pb.go",
+    "internal/api/backresthandler.go",
+    "internal/api/backresthandler_test.go",
+    "internal/orchestrator/repo/repo.go",
+    "internal/orchestrator/tasks/task.go",
+    "internal/orchestrator/tasks/taskrestore.go",
+    "internal/orchestrator/tasks/testhelpers_test.go",
+    "proto/v1/operations.proto",
+    "proto/v1/service.proto",
+    "webui/gen/ts/v1/operations_pb.ts",
+    "webui/gen/ts/v1/service_pb.ts",
+    "webui/messages/en.json",
+    "webui/src/features/repositories/SnapshotBrowser.test.tsx",
+    "webui/src/features/repositories/SnapshotBrowser.tsx"
+  ],
+  "checkChanges": [
+    {
+      "at": "2026-12-18T10:24:16.756Z",
+      "reason": "the temporary repository's passphrase is named so the secret scan does not read it as a credential",
+      "files": [
+        "checks/restore.py changed"
+      ]
+    },
+    {
+      "at": "2026-12-18T10:24:31.193Z",
+      "reason": "the temporary repository's passphrase is named so the secret scan does not read it as a credential",
+      "files": [
+        "checks/restore.py changed"
+      ]
+    }
+  ],
+  "guards": [
+    "new-folder-unchanged"
+  ],
+  "evidence": {
+    "state": "verified",
+    "proven": [
+      "restore-original"
+    ],
+    "guards": [
+      "new-folder-unchanged"
+    ],
+    "on": {
+      "version": "v1.15.1",
+      "commit": "528cd166e7529e32f0d82f5c1882160c52d2a082",
+      "os": "darwin-arm64",
+      "osVersion": "27.3",
+      "date": "2026-12-18"
+    },
+    "record": {
+      "status": "verified",
+      "state": "verified",
+      "ref": "v1.15.1",
+      "commit": "528cd166e7529e32f0d82f5c1882160c52d2a082",
+      "content": "0b8b94aa6e9d6ad3df9bbf415374b7ec970d7ebe1ffc3f3968a03c43e6c31524",
+      "refKind": "tag",
+      "env": {
+        "os": "darwin",
+        "arch": "arm64",
+        "where": "host",
+        "osVersion": "27.3"
+      },
+      "checks": [
+        {
+          "name": "restore-original",
+          "role": "proof",
+          "result": "pass"
+        },
+        {
+          "name": "new-folder-unchanged",
+          "role": "guard",
+          "result": "pass"
+        }
+      ],
+      "date": "2026-12-18",
+      "exact": true
+    }
+  },
+  "setup": {
+    "install": "go mod download",
+    "test": "go test ./...",
+    "build": "(cd webui && UI_OS=unix node node_modules/vite/bin/vite.js build --logLevel error) && go build -o \"$MODJOLT_BUILD/backrest\" ./cmd/backrest",
+    "hints": [
+      "checks should run the built program from \"$MODJOLT_BUILD/<name>\" instead of building it themselves"
+    ]
+  },
+  "hash": "0b8b94aa6e9d6ad3df9bbf415374b7ec970d7ebe1ffc3f3968a03c43e6c31524",
+  "listing": {
+    "description": "Restore files from a snapshot to where they were backed up, with an explicit…, for garethgeorge/backrest v1.15.1. Community mod. Not reviewed by ModJolt. Runs on macOS. Linux not recorded.",
+    "topics": [
+      "vibe-modding",
+      "modjolt-mod",
+      "backrest-mod",
+      "backrest",
+      "go"
+    ]
+  }
+}

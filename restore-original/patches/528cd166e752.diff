@@ -1,0 +1,761 @@
+diff --git a/gen/go/v1/operations.pb.go b/gen/go/v1/operations.pb.go
+index 049a733f97305d95f4682aaa2e061b703ff9534a..44d11adb62106bb8b78c6cf1a968265832e1d9d1 100644
+--- a/gen/go/v1/operations.pb.go
++++ b/gen/go/v1/operations.pb.go
+@@ -985,6 +985,7 @@ type OperationRestore struct {
+ 	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`                               // path in the snapshot to restore.
+ 	Target        string                 `protobuf:"bytes,2,opt,name=target,proto3" json:"target,omitempty"`                           // location to restore it to.
+ 	LastStatus    *RestoreProgressEntry  `protobuf:"bytes,3,opt,name=last_status,json=lastStatus,proto3" json:"last_status,omitempty"` // status of the restore.
++	Overwrite     string                 `protobuf:"bytes,4,opt,name=overwrite,proto3" json:"overwrite,omitempty"`                     // restic overwrite mode, set when restoring to the original location.
+ 	unknownFields protoimpl.UnknownFields
+ 	sizeCache     protoimpl.SizeCache
+ }
+@@ -1040,6 +1041,13 @@ func (x *OperationRestore) GetLastStatus() *RestoreProgressEntry {
+ 	return nil
+ }
+ 
++func (x *OperationRestore) GetOverwrite() string {
++	if x != nil {
++		return x.Overwrite
++	}
++	return ""
++}
++
+ // OperationStats tracks a stats operation.
+ type OperationStats struct {
+ 	state         protoimpl.MessageState `protogen:"open.v1"`
+@@ -1222,12 +1230,13 @@ const file_v1_operations_proto_rawDesc = "" +
+ 	"\x13OperationRunCommand\x12\x18\n" +
+ 	"\acommand\x18\x01 \x01(\tR\acommand\x12#\n" +
+ 	"\routput_logref\x18\x02 \x01(\tR\foutputLogref\x12*\n" +
+-	"\x11output_size_bytes\x18\x03 \x01(\x03R\x0foutputSizeBytes\"y\n" +
++	"\x11output_size_bytes\x18\x03 \x01(\x03R\x0foutputSizeBytes\"\x97\x01\n" +
+ 	"\x10OperationRestore\x12\x12\n" +
+ 	"\x04path\x18\x01 \x01(\tR\x04path\x12\x16\n" +
+ 	"\x06target\x18\x02 \x01(\tR\x06target\x129\n" +
+ 	"\vlast_status\x18\x03 \x01(\v2\x18.v1.RestoreProgressEntryR\n" +
+-	"lastStatus\"5\n" +
++	"lastStatus\x12\x1c\n" +
++	"\toverwrite\x18\x04 \x01(\tR\toverwrite\"5\n" +
+ 	"\x0eOperationStats\x12#\n" +
+ 	"\x05stats\x18\x01 \x01(\v2\r.v1.RepoStatsR\x05stats\"\x9a\x01\n" +
+ 	"\x10OperationRunHook\x12\x1b\n" +
+diff --git a/gen/go/v1/service.pb.go b/gen/go/v1/service.pb.go
+index a156f2ff7bec9e0f3cb3ddccb836563d2149bcff..26f01e7eb5d3155a57018077b9d7bc015c82510b 100644
+--- a/gen/go/v1/service.pb.go
++++ b/gen/go/v1/service.pb.go
+@@ -943,12 +943,17 @@ func (x *GetOperationsRequest) GetLastN() int64 {
+ }
+ 
+ type RestoreSnapshotRequest struct {
+-	state         protoimpl.MessageState `protogen:"open.v1"`
+-	PlanId        string                 `protobuf:"bytes,1,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
+-	RepoId        string                 `protobuf:"bytes,5,opt,name=repo_id,json=repoId,proto3" json:"repo_id,omitempty"`
+-	SnapshotId    string                 `protobuf:"bytes,2,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
+-	Path          string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
+-	Target        string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
++	state      protoimpl.MessageState `protogen:"open.v1"`
++	PlanId     string                 `protobuf:"bytes,1,opt,name=plan_id,json=planId,proto3" json:"plan_id,omitempty"`
++	RepoId     string                 `protobuf:"bytes,5,opt,name=repo_id,json=repoId,proto3" json:"repo_id,omitempty"`
++	SnapshotId string                 `protobuf:"bytes,2,opt,name=snapshot_id,json=snapshotId,proto3" json:"snapshot_id,omitempty"`
++	Path       string                 `protobuf:"bytes,3,opt,name=path,proto3" json:"path,omitempty"`
++	Target     string                 `protobuf:"bytes,4,opt,name=target,proto3" json:"target,omitempty"`
++	// restore the path to where it was backed up, instead of into a new folder. target must be empty.
++	ToOriginalLocation bool `protobuf:"varint,6,opt,name=to_original_location,json=toOriginalLocation,proto3" json:"to_original_location,omitempty"`
++	// how restic handles files that already exist there: "always", "if-changed", "if-newer" or "never".
++	// Required when to_original_location is set; not used otherwise.
++	Overwrite     string `protobuf:"bytes,7,opt,name=overwrite,proto3" json:"overwrite,omitempty"`
+ 	unknownFields protoimpl.UnknownFields
+ 	sizeCache     protoimpl.SizeCache
+ }
+@@ -1018,6 +1023,20 @@ func (x *RestoreSnapshotRequest) GetTarget() string {
+ 	return ""
+ }
+ 
++func (x *RestoreSnapshotRequest) GetToOriginalLocation() bool {
++	if x != nil {
++		return x.ToOriginalLocation
++	}
++	return false
++}
++
++func (x *RestoreSnapshotRequest) GetOverwrite() string {
++	if x != nil {
++		return x.Overwrite
++	}
++	return ""
++}
++
+ type ListSnapshotFilesRequest struct {
+ 	state         protoimpl.MessageState `protogen:"open.v1"`
+ 	RepoId        string                 `protobuf:"bytes,1,opt,name=repo_id,json=repoId,proto3" json:"repo_id,omitempty"`
+@@ -2764,14 +2783,16 @@ const file_v1_service_proto_rawDesc = "" +
+ 	"\aplan_id\x18\x02 \x01(\tR\x06planId\"Y\n" +
+ 	"\x14GetOperationsRequest\x12*\n" +
+ 	"\bselector\x18\x01 \x01(\v2\x0e.v1.OpSelectorR\bselector\x12\x15\n" +
+-	"\x06last_n\x18\x02 \x01(\x03R\x05lastN\"\x97\x01\n" +
++	"\x06last_n\x18\x02 \x01(\x03R\x05lastN\"\xe7\x01\n" +
+ 	"\x16RestoreSnapshotRequest\x12\x17\n" +
+ 	"\aplan_id\x18\x01 \x01(\tR\x06planId\x12\x17\n" +
+ 	"\arepo_id\x18\x05 \x01(\tR\x06repoId\x12\x1f\n" +
+ 	"\vsnapshot_id\x18\x02 \x01(\tR\n" +
+ 	"snapshotId\x12\x12\n" +
+ 	"\x04path\x18\x03 \x01(\tR\x04path\x12\x16\n" +
+-	"\x06target\x18\x04 \x01(\tR\x06target\"h\n" +
++	"\x06target\x18\x04 \x01(\tR\x06target\x120\n" +
++	"\x14to_original_location\x18\x06 \x01(\bR\x12toOriginalLocation\x12\x1c\n" +
++	"\toverwrite\x18\a \x01(\tR\toverwrite\"h\n" +
+ 	"\x18ListSnapshotFilesRequest\x12\x17\n" +
+ 	"\arepo_id\x18\x01 \x01(\tR\x06repoId\x12\x1f\n" +
+ 	"\vsnapshot_id\x18\x02 \x01(\tR\n" +
+diff --git a/internal/api/backresthandler.go b/internal/api/backresthandler.go
+index d9d3695064e74bbae4b2b8fc6952a28b88894186..b48ee55d04040c73328f11dc5d0845a26d77f5d6 100644
+--- a/internal/api/backresthandler.go
++++ b/internal/api/backresthandler.go
+@@ -882,6 +882,12 @@ func (s *BackrestHandler) Restore(ctx context.Context, req *connect.Request[v1.R
+ 		return nil, err
+ 	}
+ 	now := time.Now()
++	if req.Msg.ToOriginalLocation {
++		return s.restoreToOriginal(ctx, req.Msg, now)
++	}
++	if req.Msg.Overwrite != "" {
++		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("overwrite is only used when restoring to the original location"))
++	}
+ 	target, err := resolveRestoreTarget(req.Msg.Target, runtime.GOOS == "windows", os.UserHomeDir, now)
+ 	if err != nil {
+ 		return nil, err
+@@ -910,6 +916,42 @@ func (s *BackrestHandler) Restore(ctx context.Context, req *connect.Request[v1.R
+ 	return connect.NewResponse(&v1.ScheduleTaskResponse{OperationId: id}), nil
+ }
+ 
++// restoreOverwriteModes are restic's --overwrite values.
++var restoreOverwriteModes = []string{"always", "if-changed", "if-newer", "never"}
++
++// restoreToOriginal restores a snapshot path to where it was backed up. It needs an explicit overwrite mode, because
++// unlike a restore into a new folder it writes over live data.
++func (s *BackrestHandler) restoreToOriginal(ctx context.Context, msg *v1.RestoreSnapshotRequest, now time.Time) (*connect.Response[v1.ScheduleTaskResponse], error) {
++	if runtime.GOOS == "windows" {
++		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("restoring to the original location is not supported on Windows"))
++	}
++	if strings.TrimSpace(msg.Target) != "" {
++		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("a target folder cannot be combined with restoring to the original location"))
++	}
++	if !slices.Contains(restoreOverwriteModes, msg.Overwrite) {
++		return nil, connect.NewError(connect.CodeInvalidArgument, fmt.Errorf("restoring to the original location needs an overwrite mode, one of %s", strings.Join(restoreOverwriteModes, ", ")))
++	}
++	snapshotPath := path.Clean("/" + strings.TrimSpace(strings.ReplaceAll(msg.Path, "\\", "/")))
++	if snapshotPath == "/" {
++		return nil, connect.NewError(connect.CodeInvalidArgument, errors.New("pick a folder or file to restore to its original location, not the whole snapshot"))
++	}
++	repoCfg, err := s.orchestrator.GetRepo(msg.RepoId)
++	if err != nil {
++		return nil, withLookupCode(err)
++	}
++	if repoCfg.GetEngine() == v1.Repo_ENGINE_RUSTIC {
++		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("restoring to the original location needs the restic engine"))
++	}
++	// restic restores <snapshot>:<dir of path> with --include /<name of path> into the target, so the target is the
++	// folder that held the path
++	target := path.Dir(snapshotPath)
++	id, err := s.orchestrator.ScheduleTask(tasks.NewOneoffRestoreToOriginalTask(repoCfg, msg.PlanId, 0 /* flowID */, now, msg.SnapshotId, snapshotPath, target, msg.Overwrite), tasks.TaskPriorityInteractive+tasks.TaskPriorityDefault)
++	if err != nil {
++		return nil, fmt.Errorf("failed to schedule restore task: %w", err)
++	}
++	return connect.NewResponse(&v1.ScheduleTaskResponse{OperationId: id}), nil
++}
++
+ func (s *BackrestHandler) RunCommand(ctx context.Context, req *connect.Request[v1.RunCommandRequest]) (*connect.Response[v1.RunCommandResponse], error) {
+ 	cfg, err := s.config.Get()
+ 	if err != nil {
+diff --git a/internal/api/backresthandler_test.go b/internal/api/backresthandler_test.go
+index d0e11aae51de5ca9e1992cf6eb4944b5789fc490..e9ddd0ca4496e9420e2b8770f914eede542be59d 100644
+--- a/internal/api/backresthandler_test.go
++++ b/internal/api/backresthandler_test.go
+@@ -4663,3 +4663,126 @@ func TestPausePlanValidationAndSummaryDashboard(t *testing.T) {
+ 		t.Fatalf("expected resumed summary with earlier NextBackupTimeMs (< %d), got %+v", pausedUntilMs, rs)
+ 	}
+ }
++
++func TestRestoreToOriginalLocation(t *testing.T) {
++	t.Parallel()
++	if runtime.GOOS == "windows" {
++		t.Skip("restoring to the original location is not supported on Windows")
++	}
++
++	dataDir := t.TempDir()
++	file := filepath.Join(dataDir, "findme.txt")
++	if err := os.WriteFile(file, []byte("from the backup"), 0644); err != nil {
++		t.Fatalf("WriteFile() error = %v", err)
++	}
++
++	sut := createSystemUnderTest(t, createConfigManager(&v1.Config{
++		Version:  4,
++		Modno:    1234,
++		Instance: "test",
++		Repos: []*v1.Repo{
++			{
++				Id:       "local",
++				Guid:     cryptoutil.MustRandomID(cryptoutil.DefaultIDBits),
++				Uri:      t.TempDir(),
++				Password: "test",
++				Flags:    []string{"--no-cache"},
++			},
++		},
++		Plans: []*v1.Plan{
++			{
++				Id:        "test",
++				Repo:      "local",
++				Paths:     []string{dataDir},
++				Schedule:  &v1.Schedule{Schedule: &v1.Schedule_Disabled{Disabled: true}},
++				Retention: &v1.RetentionPolicy{Policy: &v1.RetentionPolicy_PolicyKeepAll{PolicyKeepAll: true}},
++			},
++		},
++	}))
++
++	ctx, cancel := testutil.WithDeadlineFromTest(t, context.Background())
++	defer cancel()
++	go func() {
++		sut.orch.Run(ctx)
++	}()
++
++	if _, err := sut.handler.Backup(ctx, connect.NewRequest(&v1.BackupRequest{Value: "test"})); err != nil {
++		t.Fatalf("Backup() error = %v", err)
++	}
++	var snapshotOp *v1.Operation
++	if err := testutil.Retry(t, ctx, func() error {
++		operations := getOperations(t, sut.oplog)
++		if index := slices.IndexFunc(operations, func(op *v1.Operation) bool {
++			_, ok := op.GetOp().(*v1.Operation_OperationIndexSnapshot)
++			return op.Status == v1.OperationStatus_STATUS_SUCCESS && ok
++		}); index != -1 {
++			snapshotOp = operations[index]
++			return nil
++		}
++		return errors.New("snapshot not indexed")
++	}); err != nil {
++		t.Fatalf("Couldn't find snapshot in oplog")
++	}
++
++	if err := os.WriteFile(file, []byte("changed after the backup"), 0644); err != nil {
++		t.Fatalf("WriteFile() error = %v", err)
++	}
++
++	base := v1.RestoreSnapshotRequest{SnapshotId: snapshotOp.SnapshotId, PlanId: "test", RepoId: "local", Path: dataDir}
++	refused := []struct {
++		name   string
++		modify func(r *v1.RestoreSnapshotRequest)
++	}{
++		{"no overwrite mode", func(r *v1.RestoreSnapshotRequest) { r.ToOriginalLocation = true }},
++		{"unknown overwrite mode", func(r *v1.RestoreSnapshotRequest) { r.ToOriginalLocation = true; r.Overwrite = "sometimes" }},
++		{"with a target folder", func(r *v1.RestoreSnapshotRequest) {
++			r.ToOriginalLocation = true
++			r.Overwrite = "always"
++			r.Target = t.TempDir()
++		}},
++		{"the whole snapshot", func(r *v1.RestoreSnapshotRequest) { r.ToOriginalLocation = true; r.Overwrite = "always"; r.Path = "/" }},
++		{"overwrite mode without original location", func(r *v1.RestoreSnapshotRequest) {
++			r.Overwrite = "always"
++			r.Target = filepath.Join(t.TempDir(), "restore")
++		}},
++	}
++	for _, tc := range refused {
++		req := proto.Clone(&base).(*v1.RestoreSnapshotRequest)
++		tc.modify(req)
++		_, err := sut.handler.Restore(ctx, connect.NewRequest(req))
++		if connect.CodeOf(err) != connect.CodeInvalidArgument {
++			t.Errorf("%s: Restore() error = %v, want an invalid argument error", tc.name, err)
++		}
++	}
++
++	req := proto.Clone(&base).(*v1.RestoreSnapshotRequest)
++	req.ToOriginalLocation = true
++	req.Overwrite = "always"
++	if _, err := sut.handler.Restore(ctx, connect.NewRequest(req)); err != nil {
++		t.Fatalf("Restore() error = %v", err)
++	}
++	if err := testutil.Retry(t, ctx, func() error {
++		operations := getOperations(t, sut.oplog)
++		index := slices.IndexFunc(operations, func(op *v1.Operation) bool {
++			_, ok := op.GetOp().(*v1.Operation_OperationRestore)
++			return op.Status == v1.OperationStatus_STATUS_SUCCESS && ok
++		})
++		if index == -1 {
++			return errors.New("restore not finished")
++		}
++		restoreOp := operations[index].GetOperationRestore()
++		if restoreOp.Target != filepath.Dir(dataDir) || restoreOp.Overwrite != "always" {
++			t.Errorf("restore operation target %q overwrite %q, want %q and always", restoreOp.Target, restoreOp.Overwrite, filepath.Dir(dataDir))
++		}
++		return nil
++	}); err != nil {
++		t.Fatalf("Couldn't find restore in oplog")
++	}
++	got, err := os.ReadFile(file)
++	if err != nil {
++		t.Fatalf("ReadFile() error = %v", err)
++	}
++	if string(got) != "from the backup" {
++		t.Fatalf("file content after restore = %q, want the content from the backup", got)
++	}
++}
+diff --git a/internal/orchestrator/repo/repo.go b/internal/orchestrator/repo/repo.go
+index 22d850e0431ef90dc5c4ed9a5a04b513cee4a3df..fca2f02f60f5d4becdb8bceb8a4a8349a0a51572 100644
+--- a/internal/orchestrator/repo/repo.go
++++ b/internal/orchestrator/repo/repo.go
+@@ -588,6 +588,12 @@ func (r *RepoOrchestrator) Check(ctx context.Context, output io.Writer) error {
+ }
+ 
+ func (r *RepoOrchestrator) Restore(ctx context.Context, snapshotId string, snapshotPath string, target string, progressCallback func(event *v1.RestoreProgressEntry)) (*v1.RestoreProgressEntry, error) {
++	return r.RestoreWithOverwrite(ctx, snapshotId, snapshotPath, target, "", progressCallback)
++}
++
++// RestoreWithOverwrite is Restore with restic's --overwrite mode ("always", "if-changed", "if-newer" or "never");
++// an empty mode leaves restic's default.
++func (r *RepoOrchestrator) RestoreWithOverwrite(ctx context.Context, snapshotId string, snapshotPath string, target string, overwrite string, progressCallback func(event *v1.RestoreProgressEntry)) (*v1.RestoreProgressEntry, error) {
+ 	r.mu.Lock()
+ 	defer r.mu.Unlock()
+ 	ctx, flush := forwardResticLogs(ctx)
+@@ -603,6 +609,12 @@ func (r *RepoOrchestrator) Restore(ctx context.Context, snapshotId string, snaps
+ 	if snapshotPath != "" {
+ 		opts = append(opts, WithSnapshotPath(snapshotPath))
+ 	}
++	if overwrite != "" {
++		if r.engine == EngineRustic {
++			return nil, fmt.Errorf("restore with an overwrite mode needs the restic engine; repo %v uses rustic", r.repoConfig.Id)
++		}
++		opts = append(opts, WithFlags("--overwrite", overwrite))
++	}
+ 	summary, err := r.repo.Restore(ctx, snapshotId, target, func(event *restic.RestoreProgressEntry) {
+ 		if progressCallback != nil {
+ 			progressCallback(protoutil.RestoreProgressEntryToProto(event))
+diff --git a/internal/orchestrator/tasks/task.go b/internal/orchestrator/tasks/task.go
+index 4522fb54e3a600fdd59b01c312076d17090bb3d4..b8854bfcc4581911d83d9543f3faa4e44ad854de 100644
+--- a/internal/orchestrator/tasks/task.go
++++ b/internal/orchestrator/tasks/task.go
+@@ -24,6 +24,7 @@ type RepoOrchestrator interface {
+ 	Check(ctx context.Context, output io.Writer) error
+ 	Stats(ctx context.Context) (*v1.RepoStats, error)
+ 	Restore(ctx context.Context, snapshotId string, snapshotPath string, target string, progressCallback func(event *v1.RestoreProgressEntry)) (*v1.RestoreProgressEntry, error)
++	RestoreWithOverwrite(ctx context.Context, snapshotId string, snapshotPath string, target string, overwrite string, progressCallback func(event *v1.RestoreProgressEntry)) (*v1.RestoreProgressEntry, error)
+ 	Snapshots(ctx context.Context) ([]*restic.Snapshot, error)
+ 	AddTags(ctx context.Context, snapshotIDs []string, tags []string) error
+ 	RunCommand(ctx context.Context, command string, writer io.Writer) error
+diff --git a/internal/orchestrator/tasks/taskrestore.go b/internal/orchestrator/tasks/taskrestore.go
+index 48e8d9df8d0a3ac1d9d45e457f735b0a3f86d7c0..10005c8fe423584235484297fb76d917d74d4ee4 100644
+--- a/internal/orchestrator/tasks/taskrestore.go
++++ b/internal/orchestrator/tasks/taskrestore.go
+@@ -12,6 +12,16 @@ import (
+ )
+ 
+ func NewOneoffRestoreTask(repo *v1.Repo, planID string, flowID int64, at time.Time, snapshotID, path, target string) Task {
++	return newOneoffRestoreTask(repo, planID, flowID, at, snapshotID, path, target, "")
++}
++
++// NewOneoffRestoreToOriginalTask restores path into target (the folder that holds path when it was backed up),
++// passing overwrite to restic's --overwrite so that existing files are handled as the user chose.
++func NewOneoffRestoreToOriginalTask(repo *v1.Repo, planID string, flowID int64, at time.Time, snapshotID, path, target, overwrite string) Task {
++	return newOneoffRestoreTask(repo, planID, flowID, at, snapshotID, path, target, overwrite)
++}
++
++func newOneoffRestoreTask(repo *v1.Repo, planID string, flowID int64, at time.Time, snapshotID, path, target, overwrite string) Task {
+ 	return &GenericOneoffTask{
+ 		BaseTask: BaseTask{
+ 			TaskType:   TaskTypeRestore,
+@@ -25,8 +35,9 @@ func NewOneoffRestoreTask(repo *v1.Repo, planID string, flowID int64, at time.Ti
+ 			SnapshotId: snapshotID,
+ 			Op: &v1.Operation_OperationRestore{
+ 				OperationRestore: &v1.OperationRestore{
+-					Path:   path,
+-					Target: target,
++					Path:      path,
++					Target:    target,
++					Overwrite: overwrite,
+ 				},
+ 			},
+ 		},
+@@ -56,7 +67,7 @@ func restoreHelper(ctx context.Context, st ScheduledTask, taskRunner TaskRunner,
+ 
+ 	var sendWg sync.WaitGroup
+ 	lastSent := time.Now() // debounce progress updates, these can endup being very frequent.
+-	summary, err := repo.Restore(ctx, snapshotID, path, target, func(entry *v1.RestoreProgressEntry) {
++	summary, err := repo.RestoreWithOverwrite(ctx, snapshotID, path, target, restoreOp.GetOverwrite(), func(entry *v1.RestoreProgressEntry) {
+ 		sendWg.Wait()
+ 		if time.Since(lastSent) < 1*time.Second {
+ 			return
+diff --git a/internal/orchestrator/tasks/testhelpers_test.go b/internal/orchestrator/tasks/testhelpers_test.go
+index a7a5baefb06eff88d0e742bb8cacd9f5aa45d2f8..b17a92a800f669ddbe2b7f5ed9bed176b27d4b81 100644
+--- a/internal/orchestrator/tasks/testhelpers_test.go
++++ b/internal/orchestrator/tasks/testhelpers_test.go
+@@ -12,6 +12,8 @@ import (
+ // fakeRepoOrchestrator is a test double for the RepoOrchestrator interface.
+ // Each method returns the corresponding configured result/error fields.
+ type fakeRepoOrchestrator struct {
++	lastRestoreOverwrite string // the overwrite mode of the last RestoreWithOverwrite call
++
+ 	unlockErr error
+ 
+ 	backupResult *restic.BackupProgressEntry
+@@ -83,6 +85,11 @@ func (f *fakeRepoOrchestrator) Restore(ctx context.Context, snapshotId string, s
+ 	return f.restoreResult, f.restoreErr
+ }
+ 
++func (f *fakeRepoOrchestrator) RestoreWithOverwrite(ctx context.Context, snapshotId string, snapshotPath string, target string, overwrite string, cb func(event *v1.RestoreProgressEntry)) (*v1.RestoreProgressEntry, error) {
++	f.lastRestoreOverwrite = overwrite
++	return f.Restore(ctx, snapshotId, snapshotPath, target, cb)
++}
++
+ func (f *fakeRepoOrchestrator) Snapshots(ctx context.Context) ([]*restic.Snapshot, error) {
+ 	return f.snapshots, f.snapshotsErr
+ }
+diff --git a/proto/v1/operations.proto b/proto/v1/operations.proto
+index bb4cce7c55aea5143ecfe50ce18f70c93007be08..e4d2f95d5f1cdef3e601945496ae6d9a2f3cf2aa 100644
+--- a/proto/v1/operations.proto
++++ b/proto/v1/operations.proto
+@@ -129,6 +129,7 @@ message OperationRestore {
+   string path = 1; // path in the snapshot to restore.
+   string target = 2; // location to restore it to.
+   RestoreProgressEntry last_status = 3; // status of the restore.
++  string overwrite = 4; // restic overwrite mode, set when restoring to the original location.
+ }
+ 
+ // OperationStats tracks a stats operation.
+diff --git a/proto/v1/service.proto b/proto/v1/service.proto
+index 83f968380a249112261b02fb828b76dfaff3a9b9..61b0c4f0cdaa6f0b6e24dc48202a820e322f3bcf 100644
+--- a/proto/v1/service.proto
++++ b/proto/v1/service.proto
+@@ -179,6 +179,11 @@ message RestoreSnapshotRequest {
+   string snapshot_id = 2;
+   string path = 3;
+   string target = 4;
++  // restore the path to where it was backed up, instead of into a new folder. target must be empty.
++  bool to_original_location = 6;
++  // how restic handles files that already exist there: "always", "if-changed", "if-newer" or "never".
++  // Required when to_original_location is set; not used otherwise.
++  string overwrite = 7;
+ }
+ 
+ message ListSnapshotFilesRequest {
+diff --git a/webui/gen/ts/v1/operations_pb.ts b/webui/gen/ts/v1/operations_pb.ts
+index aa0d38b6d092861a4e0c4212437a423260eff3bb..428c9d90ea4acaf15d4118a7268e99920ca2eb68 100644
+--- a/webui/gen/ts/v1/operations_pb.ts
++++ b/webui/gen/ts/v1/operations_pb.ts
+@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
+  * Describes the file v1/operations.proto.
+  */
+ export const file_v1_operations: GenFile = /*@__PURE__*/
+-  fileDesc("ChN2MS9vcGVyYXRpb25zLnByb3RvEgJ2MSIyCg1PcGVyYXRpb25MaXN0EiEKCm9wZXJhdGlvbnMYASADKAsyDS52MS5PcGVyYXRpb24iwAYKCU9wZXJhdGlvbhIKCgJpZBgBIAEoAxITCgtvcmlnaW5hbF9pZBgNIAEoAxINCgVtb2RubxgMIAEoAxIPCgdmbG93X2lkGAogASgDEhgKEG9yaWdpbmFsX2Zsb3dfaWQYDiABKAMSDwoHcmVwb19pZBgCIAEoCRIRCglyZXBvX2d1aWQYDyABKAkSDwoHcGxhbl9pZBgDIAEoCRITCgtpbnN0YW5jZV9pZBgLIAEoCRIfChdvcmlnaW5hbF9pbnN0YW5jZV9rZXlpZBgQIAEoCRITCgtzbmFwc2hvdF9pZBgIIAEoCRIjCgZzdGF0dXMYBCABKA4yEy52MS5PcGVyYXRpb25TdGF0dXMSGgoSdW5peF90aW1lX3N0YXJ0X21zGAUgASgDEhgKEHVuaXhfdGltZV9lbmRfbXMYBiABKAMSFwoPZGlzcGxheV9tZXNzYWdlGAcgASgJEg4KBmxvZ3JlZhgJIAEoCRIvChBvcGVyYXRpb25fYmFja3VwGGQgASgLMhMudjEuT3BlcmF0aW9uQmFja3VwSAASPgoYb3BlcmF0aW9uX2luZGV4X3NuYXBzaG90GGUgASgLMhoudjEuT3BlcmF0aW9uSW5kZXhTbmFwc2hvdEgAEi8KEG9wZXJhdGlvbl9mb3JnZXQYZiABKAsyEy52MS5PcGVyYXRpb25Gb3JnZXRIABItCg9vcGVyYXRpb25fcHJ1bmUYZyABKAsyEi52MS5PcGVyYXRpb25QcnVuZUgAEjEKEW9wZXJhdGlvbl9yZXN0b3JlGGggASgLMhQudjEuT3BlcmF0aW9uUmVzdG9yZUgAEi0KD29wZXJhdGlvbl9zdGF0cxhpIAEoCzISLnYxLk9wZXJhdGlvblN0YXRzSAASMgoSb3BlcmF0aW9uX3J1bl9ob29rGGogASgLMhQudjEuT3BlcmF0aW9uUnVuSG9va0gAEi0KD29wZXJhdGlvbl9jaGVjaxhrIAEoCzISLnYxLk9wZXJhdGlvbkNoZWNrSAASOAoVb3BlcmF0aW9uX3J1bl9jb21tYW5kGGwgASgLMhcudjEuT3BlcmF0aW9uUnVuQ29tbWFuZEgAQgQKAm9wIs8BCg5PcGVyYXRpb25FdmVudBIiCgprZWVwX2FsaXZlGAEgASgLMgwudHlwZXMuRW1wdHlIABIvChJjcmVhdGVkX29wZXJhdGlvbnMYAiABKAsyES52MS5PcGVyYXRpb25MaXN0SAASLwoSdXBkYXRlZF9vcGVyYXRpb25zGAMgASgLMhEudjEuT3BlcmF0aW9uTGlzdEgAEi4KEmRlbGV0ZWRfb3BlcmF0aW9ucxgEIAEoCzIQLnR5cGVzLkludDY0TGlzdEgAQgcKBWV2ZW50IpIBCg9PcGVyYXRpb25CYWNrdXASLAoLbGFzdF9zdGF0dXMYAyABKAsyFy52MS5CYWNrdXBQcm9ncmVzc0VudHJ5EicKBmVycm9ycxgEIAMoCzIXLnYxLkJhY2t1cFByb2dyZXNzRXJyb3ISDwoHZHJ5X3J1bhgFIAEoCBIXCg9zbmFwc2hvdF9mb3Jnb3QYBiABKAgiTgoWT3BlcmF0aW9uSW5kZXhTbmFwc2hvdBIkCghzbmFwc2hvdBgCIAEoCzISLnYxLlJlc3RpY1NuYXBzaG90Eg4KBmZvcmdvdBgDIAEoCCJaCg9PcGVyYXRpb25Gb3JnZXQSIgoGZm9yZ2V0GAEgAygLMhIudjEuUmVzdGljU25hcHNob3QSIwoGcG9saWN5GAIgASgLMhMudjEuUmV0ZW50aW9uUG9saWN5IjsKDk9wZXJhdGlvblBydW5lEhIKBm91dHB1dBgBIAEoCUICGAESFQoNb3V0cHV0X2xvZ3JlZhgCIAEoCSI7Cg5PcGVyYXRpb25DaGVjaxISCgZvdXRwdXQYASABKAlCAhgBEhUKDW91dHB1dF9sb2dyZWYYAiABKAkiWAoTT3BlcmF0aW9uUnVuQ29tbWFuZBIPCgdjb21tYW5kGAEgASgJEhUKDW91dHB1dF9sb2dyZWYYAiABKAkSGQoRb3V0cHV0X3NpemVfYnl0ZXMYAyABKAMiXwoQT3BlcmF0aW9uUmVzdG9yZRIMCgRwYXRoGAEgASgJEg4KBnRhcmdldBgCIAEoCRItCgtsYXN0X3N0YXR1cxgDIAEoCzIYLnYxLlJlc3RvcmVQcm9ncmVzc0VudHJ5Ii4KDk9wZXJhdGlvblN0YXRzEhwKBXN0YXRzGAEgASgLMg0udjEuUmVwb1N0YXRzInEKEE9wZXJhdGlvblJ1bkhvb2sSEQoJcGFyZW50X29wGAQgASgDEgwKBG5hbWUYASABKAkSFQoNb3V0cHV0X2xvZ3JlZhgCIAEoCRIlCgljb25kaXRpb24YAyABKA4yEi52MS5Ib29rLkNvbmRpdGlvbipgChJPcGVyYXRpb25FdmVudFR5cGUSEQoNRVZFTlRfVU5LTk9XThAAEhEKDUVWRU5UX0NSRUFURUQQARIRCg1FVkVOVF9VUERBVEVEEAISEQoNRVZFTlRfREVMRVRFRBADKsIBCg9PcGVyYXRpb25TdGF0dXMSEgoOU1RBVFVTX1VOS05PV04QABISCg5TVEFUVVNfUEVORElORxABEhUKEVNUQVRVU19JTlBST0dSRVNTEAISEgoOU1RBVFVTX1NVQ0NFU1MQAxISCg5TVEFUVVNfV0FSTklORxAHEhAKDFNUQVRVU19FUlJPUhAEEhsKF1NUQVRVU19TWVNURU1fQ0FOQ0VMTEVEEAUSGQoVU1RBVFVTX1VTRVJfQ0FOQ0VMTEVEEAZCLFoqZ2l0aHViLmNvbS9nYXJldGhnZW9yZ2UvYmFja3Jlc3QvZ2VuL2dvL3YxYgZwcm90bzM", [file_v1_restic, file_v1_config, file_types_value]);
++  fileDesc("ChN2MS9vcGVyYXRpb25zLnByb3RvEgJ2MSIyCg1PcGVyYXRpb25MaXN0EiEKCm9wZXJhdGlvbnMYASADKAsyDS52MS5PcGVyYXRpb24iwAYKCU9wZXJhdGlvbhIKCgJpZBgBIAEoAxITCgtvcmlnaW5hbF9pZBgNIAEoAxINCgVtb2RubxgMIAEoAxIPCgdmbG93X2lkGAogASgDEhgKEG9yaWdpbmFsX2Zsb3dfaWQYDiABKAMSDwoHcmVwb19pZBgCIAEoCRIRCglyZXBvX2d1aWQYDyABKAkSDwoHcGxhbl9pZBgDIAEoCRITCgtpbnN0YW5jZV9pZBgLIAEoCRIfChdvcmlnaW5hbF9pbnN0YW5jZV9rZXlpZBgQIAEoCRITCgtzbmFwc2hvdF9pZBgIIAEoCRIjCgZzdGF0dXMYBCABKA4yEy52MS5PcGVyYXRpb25TdGF0dXMSGgoSdW5peF90aW1lX3N0YXJ0X21zGAUgASgDEhgKEHVuaXhfdGltZV9lbmRfbXMYBiABKAMSFwoPZGlzcGxheV9tZXNzYWdlGAcgASgJEg4KBmxvZ3JlZhgJIAEoCRIvChBvcGVyYXRpb25fYmFja3VwGGQgASgLMhMudjEuT3BlcmF0aW9uQmFja3VwSAASPgoYb3BlcmF0aW9uX2luZGV4X3NuYXBzaG90GGUgASgLMhoudjEuT3BlcmF0aW9uSW5kZXhTbmFwc2hvdEgAEi8KEG9wZXJhdGlvbl9mb3JnZXQYZiABKAsyEy52MS5PcGVyYXRpb25Gb3JnZXRIABItCg9vcGVyYXRpb25fcHJ1bmUYZyABKAsyEi52MS5PcGVyYXRpb25QcnVuZUgAEjEKEW9wZXJhdGlvbl9yZXN0b3JlGGggASgLMhQudjEuT3BlcmF0aW9uUmVzdG9yZUgAEi0KD29wZXJhdGlvbl9zdGF0cxhpIAEoCzISLnYxLk9wZXJhdGlvblN0YXRzSAASMgoSb3BlcmF0aW9uX3J1bl9ob29rGGogASgLMhQudjEuT3BlcmF0aW9uUnVuSG9va0gAEi0KD29wZXJhdGlvbl9jaGVjaxhrIAEoCzISLnYxLk9wZXJhdGlvbkNoZWNrSAASOAoVb3BlcmF0aW9uX3J1bl9jb21tYW5kGGwgASgLMhcudjEuT3BlcmF0aW9uUnVuQ29tbWFuZEgAQgQKAm9wIs8BCg5PcGVyYXRpb25FdmVudBIiCgprZWVwX2FsaXZlGAEgASgLMgwudHlwZXMuRW1wdHlIABIvChJjcmVhdGVkX29wZXJhdGlvbnMYAiABKAsyES52MS5PcGVyYXRpb25MaXN0SAASLwoSdXBkYXRlZF9vcGVyYXRpb25zGAMgASgLMhEudjEuT3BlcmF0aW9uTGlzdEgAEi4KEmRlbGV0ZWRfb3BlcmF0aW9ucxgEIAEoCzIQLnR5cGVzLkludDY0TGlzdEgAQgcKBWV2ZW50IpIBCg9PcGVyYXRpb25CYWNrdXASLAoLbGFzdF9zdGF0dXMYAyABKAsyFy52MS5CYWNrdXBQcm9ncmVzc0VudHJ5EicKBmVycm9ycxgEIAMoCzIXLnYxLkJhY2t1cFByb2dyZXNzRXJyb3ISDwoHZHJ5X3J1bhgFIAEoCBIXCg9zbmFwc2hvdF9mb3Jnb3QYBiABKAgiTgoWT3BlcmF0aW9uSW5kZXhTbmFwc2hvdBIkCghzbmFwc2hvdBgCIAEoCzISLnYxLlJlc3RpY1NuYXBzaG90Eg4KBmZvcmdvdBgDIAEoCCJaCg9PcGVyYXRpb25Gb3JnZXQSIgoGZm9yZ2V0GAEgAygLMhIudjEuUmVzdGljU25hcHNob3QSIwoGcG9saWN5GAIgASgLMhMudjEuUmV0ZW50aW9uUG9saWN5IjsKDk9wZXJhdGlvblBydW5lEhIKBm91dHB1dBgBIAEoCUICGAESFQoNb3V0cHV0X2xvZ3JlZhgCIAEoCSI7Cg5PcGVyYXRpb25DaGVjaxISCgZvdXRwdXQYASABKAlCAhgBEhUKDW91dHB1dF9sb2dyZWYYAiABKAkiWAoTT3BlcmF0aW9uUnVuQ29tbWFuZBIPCgdjb21tYW5kGAEgASgJEhUKDW91dHB1dF9sb2dyZWYYAiABKAkSGQoRb3V0cHV0X3NpemVfYnl0ZXMYAyABKAMicgoQT3BlcmF0aW9uUmVzdG9yZRIMCgRwYXRoGAEgASgJEg4KBnRhcmdldBgCIAEoCRItCgtsYXN0X3N0YXR1cxgDIAEoCzIYLnYxLlJlc3RvcmVQcm9ncmVzc0VudHJ5EhEKCW92ZXJ3cml0ZRgEIAEoCSIuCg5PcGVyYXRpb25TdGF0cxIcCgVzdGF0cxgBIAEoCzINLnYxLlJlcG9TdGF0cyJxChBPcGVyYXRpb25SdW5Ib29rEhEKCXBhcmVudF9vcBgEIAEoAxIMCgRuYW1lGAEgASgJEhUKDW91dHB1dF9sb2dyZWYYAiABKAkSJQoJY29uZGl0aW9uGAMgASgOMhIudjEuSG9vay5Db25kaXRpb24qYAoST3BlcmF0aW9uRXZlbnRUeXBlEhEKDUVWRU5UX1VOS05PV04QABIRCg1FVkVOVF9DUkVBVEVEEAESEQoNRVZFTlRfVVBEQVRFRBACEhEKDUVWRU5UX0RFTEVURUQQAyrCAQoPT3BlcmF0aW9uU3RhdHVzEhIKDlNUQVRVU19VTktOT1dOEAASEgoOU1RBVFVTX1BFTkRJTkcQARIVChFTVEFUVVNfSU5QUk9HUkVTUxACEhIKDlNUQVRVU19TVUNDRVNTEAMSEgoOU1RBVFVTX1dBUk5JTkcQBxIQCgxTVEFUVVNfRVJST1IQBBIbChdTVEFUVVNfU1lTVEVNX0NBTkNFTExFRBAFEhkKFVNUQVRVU19VU0VSX0NBTkNFTExFRBAGQixaKmdpdGh1Yi5jb20vZ2FyZXRoZ2VvcmdlL2JhY2tyZXN0L2dlbi9nby92MWIGcHJvdG8z", [file_v1_restic, file_v1_config, file_types_value]);
+ 
+ /**
+  * @generated from message v1.OperationList
+@@ -459,6 +459,13 @@ export type OperationRestore = Message<"v1.OperationRestore"> & {
+    * @generated from field: v1.RestoreProgressEntry last_status = 3;
+    */
+   lastStatus?: RestoreProgressEntry;
++
++  /**
++   * restic overwrite mode, set when restoring to the original location.
++   *
++   * @generated from field: string overwrite = 4;
++   */
++  overwrite: string;
+ };
+ 
+ /**
+diff --git a/webui/gen/ts/v1/service_pb.ts b/webui/gen/ts/v1/service_pb.ts
+index 0d182888a5c109f4da90045ad84f949d00285439..010371d88324a6930a0f7c5c9af7826c9b91061f 100644
+--- a/webui/gen/ts/v1/service_pb.ts
++++ b/webui/gen/ts/v1/service_pb.ts
+@@ -21,7 +21,7 @@ import type { Message } from "@bufbuild/protobuf";
+  * Describes the file v1/service.proto.
+  */
+ export const file_v1_service: GenFile = /*@__PURE__*/
+-  fileDesc("ChB2MS9zZXJ2aWNlLnByb3RvEgJ2MSIvCg1CYWNrdXBSZXF1ZXN0Eg0KBXZhbHVlGAEgASgJEg8KB2RyeV9ydW4YAiABKAgiLAoUU2NoZWR1bGVUYXNrUmVzcG9uc2USFAoMb3BlcmF0aW9uX2lkGAEgASgDIr8CCgpPcFNlbGVjdG9yEgsKA2lkcxgBIAMoAxIYCgtpbnN0YW5jZV9pZBgGIAEoCUgAiAEBEiQKF29yaWdpbmFsX2luc3RhbmNlX2tleWlkGAggASgJSAGIAQESFgoJcmVwb19ndWlkGAcgASgJSAKIAQESFAoHcGxhbl9pZBgDIAEoCUgDiAEBEhgKC3NuYXBzaG90X2lkGAQgASgJSASIAQESFAoHZmxvd19pZBgFIAEoA0gFiAEBEhYKCW1vZG5vX2d0ZRgJIAEoA0gGiAEBQg4KDF9pbnN0YW5jZV9pZEIaChhfb3JpZ2luYWxfaW5zdGFuY2Vfa2V5aWRCDAoKX3JlcG9fZ3VpZEIKCghfcGxhbl9pZEIOCgxfc25hcHNob3RfaWRCCgoIX2Zsb3dfaWRCDAoKX21vZG5vX2d0ZSJkChBTZXR1cFNmdHBSZXF1ZXN0EgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoCRIQCgh1c2VybmFtZRgDIAEoCRIVCghwYXNzd29yZBgEIAEoCUgAiAEBQgsKCV9wYXNzd29yZCJiChFTZXR1cFNmdHBSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhAKCGtleV9wYXRoGAIgASgJEhgKEGtub3duX2hvc3RzX3BhdGgYAyABKAkSDQoFZXJyb3IYBCABKAkiMAoWQ2hlY2tSZXBvRXhpc3RzUmVxdWVzdBIWCgRyZXBvGAEgASgLMggudjEuUmVwbyJUChdDaGVja1JlcG9FeGlzdHNSZXNwb25zZRIOCgZleGlzdHMYASABKAgSDQoFZXJyb3IYAiABKAkSGgoSaG9zdF9rZXlfdW50cnVzdGVkGAUgASgIIigKDkFkZFJlcG9SZXF1ZXN0EhYKBHJlcG8YASABKAsyCC52MS5SZXBvItIBChFEb1JlcG9UYXNrUmVxdWVzdBIPCgdyZXBvX2lkGAEgASgJEigKBHRhc2sYAiABKA4yGi52MS5Eb1JlcG9UYXNrUmVxdWVzdC5UYXNrIoEBCgRUYXNrEg0KCVRBU0tfTk9ORRAAEhgKFFRBU0tfSU5ERVhfU05BUFNIT1RTEAESDgoKVEFTS19QUlVORRACEg4KClRBU0tfQ0hFQ0sQAxIOCgpUQVNLX1NUQVRTEAQSDwoLVEFTS19VTkxPQ0sQBRIPCgtUQVNLX0ZPUkdFVBAGIkwKE0NsZWFySGlzdG9yeVJlcXVlc3QSIAoIc2VsZWN0b3IYASABKAsyDi52MS5PcFNlbGVjdG9yEhMKC29ubHlfZmFpbGVkGAIgASgIIkYKDUZvcmdldFJlcXVlc3QSDwoHcmVwb19pZBgBIAEoCRIPCgdwbGFuX2lkGAIgASgJEhMKC3NuYXBzaG90X2lkGAMgASgJIjgKFExpc3RTbmFwc2hvdHNSZXF1ZXN0Eg8KB3JlcG9faWQYASABKAkSDwoHcGxhbl9pZBgCIAEoCSJIChRHZXRPcGVyYXRpb25zUmVxdWVzdBIgCghzZWxlY3RvchgBIAEoCzIOLnYxLk9wU2VsZWN0b3ISDgoGbGFzdF9uGAIgASgDIm0KFlJlc3RvcmVTbmFwc2hvdFJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIPCgdyZXBvX2lkGAUgASgJEhMKC3NuYXBzaG90X2lkGAIgASgJEgwKBHBhdGgYAyABKAkSDgoGdGFyZ2V0GAQgASgJIk4KGExpc3RTbmFwc2hvdEZpbGVzUmVxdWVzdBIPCgdyZXBvX2lkGAEgASgJEhMKC3NuYXBzaG90X2lkGAIgASgJEgwKBHBhdGgYAyABKAkiRwoZTGlzdFNuYXBzaG90RmlsZXNSZXNwb25zZRIMCgRwYXRoGAEgASgJEhwKB2VudHJpZXMYAiADKAsyCy52MS5Mc0VudHJ5Ih0KDkxvZ0RhdGFSZXF1ZXN0EgsKA3JlZhgBIAEoCSI5ChVHZXREb3dubG9hZFVSTFJlcXVlc3QSDQoFb3BfaWQYASABKAMSEQoJZmlsZV9wYXRoGAIgASgJIpYBCgdMc0VudHJ5EgwKBG5hbWUYASABKAkSDAoEdHlwZRgCIAEoCRIMCgRwYXRoGAMgASgJEgsKA3VpZBgEIAEoAxILCgNnaWQYBSABKAMSDAoEc2l6ZRgGIAEoAxIMCgRtb2RlGAcgASgDEg0KBW10aW1lGAggASgJEg0KBWF0aW1lGAkgASgJEg0KBWN0aW1lGAogASgJIjUKEVJ1bkNvbW1hbmRSZXF1ZXN0Eg8KB3JlcG9faWQYASABKAkSDwoHY29tbWFuZBgCIAEoCSIqChJSdW5Db21tYW5kUmVzcG9uc2USFAoMb3BlcmF0aW9uX2lkGAEgASgDIiQKEVJlbW92ZVJlcG9SZXF1ZXN0Eg8KB3JlcG9faWQYASABKAkiLgoWQ2FuY2VsT3BlcmF0aW9uUmVxdWVzdBIUCgxvcGVyYXRpb25faWQYASABKAMiiggKGFN1bW1hcnlEYXNoYm9hcmRSZXNwb25zZRI8Cg5yZXBvX3N1bW1hcmllcxgBIAMoCzIkLnYxLlN1bW1hcnlEYXNoYm9hcmRSZXNwb25zZS5TdW1tYXJ5EjwKDnBsYW5fc3VtbWFyaWVzGAIgAygLMiQudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlLlN1bW1hcnkSEwoLY29uZmlnX3BhdGgYCiABKAkSEQoJZGF0YV9wYXRoGAsgASgJGtIDCgdTdW1tYXJ5EgoKAmlkGAEgASgJEh0KFWJhY2t1cHNfZmFpbGVkXzMwZGF5cxgCIAEoAxIjChtiYWNrdXBzX3dhcm5pbmdfbGFzdF8zMGRheXMYAyABKAMSIwobYmFja3Vwc19zdWNjZXNzX2xhc3RfMzBkYXlzGAQgASgDEiEKGWJ5dGVzX3NjYW5uZWRfbGFzdF8zMGRheXMYBSABKAMSHwoXYnl0ZXNfYWRkZWRfbGFzdF8zMGRheXMYBiABKAMSFwoPdG90YWxfc25hcHNob3RzGAcgASgDEhkKEWJ5dGVzX3NjYW5uZWRfYXZnGAggASgDEhcKD2J5dGVzX2FkZGVkX2F2ZxgJIAEoAxIbChNuZXh0X2JhY2t1cF90aW1lX21zGAogASgDEkAKDnJlY2VudF9iYWNrdXBzGAsgASgLMigudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlLkJhY2t1cENoYXJ0EhcKD3Byb3RlY3RlZF9ieXRlcxgMIAEoAxJJChNoaXN0b3J5X2xhc3RfMzBkYXlzGA0gAygLMiwudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlLkRheVN0YXR1c0J1Y2tldBqDAQoLQmFja3VwQ2hhcnQSDwoHZmxvd19pZBgBIAMoAxIUCgx0aW1lc3RhbXBfbXMYAiADKAMSEwoLZHVyYXRpb25fbXMYAyADKAMSIwoGc3RhdHVzGAQgAygOMhMudjEuT3BlcmF0aW9uU3RhdHVzEhMKC2J5dGVzX2FkZGVkGAUgAygDGqgBCg9EYXlTdGF0dXNCdWNrZXQSFAoMdGltZXN0YW1wX21zGAEgASgDEhMKC2J5dGVzX2FkZGVkGAIgASgDEhUKDWJ5dGVzX3NjYW5uZWQYAyABKAMSQgoNc3RhdHVzX2NvdW50cxgEIAMoCzIrLnYxLlN1bW1hcnlEYXNoYm9hcmRSZXNwb25zZS5TdGF0dXNBbmRDb3VudBIPCgdvdmVyZHVlGAUgASgIGkQKDlN0YXR1c0FuZENvdW50Eg0KBWNvdW50GAEgASgDEiMKBnN0YXR1cxgCIAEoDjITLnYxLk9wZXJhdGlvblN0YXR1cyKCAQobR2VuZXJhdGVQYWlyaW5nVG9rZW5SZXF1ZXN0Eg0KBWxhYmVsGAEgASgJEhMKC3R0bF9zZWNvbmRzGAIgASgDEhAKCG1heF91c2VzGAMgASgFEi0KC3Blcm1pc3Npb25zGAQgAygLMhgudjEuTXVsdGlob3N0LlBlcm1pc3Npb24iLQocR2VuZXJhdGVQYWlyaW5nVG9rZW5SZXNwb25zZRINCgV0b2tlbhgBIAEoCSI0ChtMaXN0RG9ja2VyQ29udGFpbmVyc1JlcXVlc3QSFQoNZm9yY2VfcmVmcmVzaBgBIAEoCCKeAQocTGlzdERvY2tlckNvbnRhaW5lcnNSZXNwb25zZRIRCglhdmFpbGFibGUYASABKAgSDQoFZXJyb3IYAiABKAkSFgoOc2VydmVyX3ZlcnNpb24YAyABKAkSJwoKY29udGFpbmVycxgEIAMoCzITLnYxLkRvY2tlckNvbnRhaW5lchIbChNsYXN0X3N5bmNlZF91bml4X21zGAUgASgDItMBCg9Eb2NrZXJDb250YWluZXISCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRINCgVpbWFnZRgDIAEoCRINCgVzdGF0ZRgEIAEoCRIOCgZzdGF0dXMYBSABKAkSFwoPY29tcG9zZV9wcm9qZWN0GAYgASgJEhcKD2NvbXBvc2Vfc2VydmljZRgHIAEoCRITCgtpc19kYXRhYmFzZRgIIAEoCBIfCgZtb3VudHMYCSADKAsyDy52MS5Eb2NrZXJNb3VudBIQCghwbGFuX2lkcxgKIAMoCSLFAgoLRG9ja2VyTW91bnQSDAoEdHlwZRgBIAEoCRIMCgRuYW1lGAIgASgJEg4KBnNvdXJjZRgDIAEoCRITCgtkZXN0aW5hdGlvbhgEIAEoCRIKCgJydxgFIAEoCBIvCgthY2Nlc3NfbW9kZRgGIAEoDjIaLnYxLkRvY2tlck1vdW50LkFjY2Vzc01vZGUSFQoNcmVzb2x2ZWRfcGF0aBgHIAEoCRITCgtyZWNvbW1lbmRlZBgIIAEoCBITCgtza2lwX3JlYXNvbhgJIAEoCRISCgptb3VudF9oaW50GAogASgJImMKCkFjY2Vzc01vZGUSEgoOQUNDRVNTX1VOS05PV04QABIRCg1BQ0NFU1NfRElSRUNUEAESFgoSQUNDRVNTX05FRURTX01PVU5UEAISFgoSQUNDRVNTX1VOQVZBSUxBQkxFEAMiuQEKFENhcGFiaWxpdGllc1Jlc3BvbnNlEjQKB2VuZ2luZXMYASADKAsyIy52MS5DYXBhYmlsaXRpZXNSZXNwb25zZS5FbmdpbmVJbmZvEhgKEGNvbmZpZ19yZWFkX29ubHkYAiABKAgaUQoKRW5naW5lSW5mbxIfCgZlbmdpbmUYASABKA4yDy52MS5SZXBvLkVuZ2luZRIRCglhdmFpbGFibGUYAiABKAgSDwoHdmVyc2lvbhgDIAEoCSI9ChBQYXVzZVBsYW5SZXF1ZXN0Eg8KB3BsYW5faWQYASABKAkSGAoQZHVyYXRpb25fc2Vjb25kcxgCIAEoAyLrAQoMUnVudGltZVN0YXRlEkcKFXBhdXNlZF9wbGFuc191bnRpbF9tcxgBIAMoCzIoLnYxLlJ1bnRpbWVTdGF0ZS5QYXVzZWRQbGFuc1VudGlsTXNFbnRyeRIWCg5zZXJ2ZXJfdGltZV9tcxgCIAEoAxIXCg9zZXJ2ZXJfdGltZXpvbmUYAyABKAkSJgoec2VydmVyX3RpbWV6b25lX29mZnNldF9zZWNvbmRzGAQgASgFGjkKF1BhdXNlZFBsYW5zVW50aWxNc0VudHJ5EgsKA2tleRgBIAEoCRINCgV2YWx1ZRgCIAEoAzoCOAEiMQoKU3RhdGVFdmVudBIjCgtpbnZhbGlkYXRlZBgBIAMoDjIOLnYxLlN0YXRlVG9waWMqnAEKClN0YXRlVG9waWMSFwoTU1RBVEVfVE9QSUNfVU5LTk9XThAAEhYKElNUQVRFX1RPUElDX0NPTkZJRxABEh0KGVNUQVRFX1RPUElDX1JVTlRJTUVfU1RBVEUQAhIbChdTVEFURV9UT1BJQ19QRUVSX1NUQVRFUxADEiEKHVNUQVRFX1RPUElDX0RPQ0tFUl9DT05UQUlORVJTEAQy3Q0KCEJhY2tyZXN0EjEKCUdldENvbmZpZxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoKLnYxLkNvbmZpZyIAEiUKCVNldENvbmZpZxIKLnYxLkNvbmZpZxoKLnYxLkNvbmZpZyIAEjoKCVNldHVwU2Z0cBIULnYxLlNldHVwU2Z0cFJlcXVlc3QaFS52MS5TZXR1cFNmdHBSZXNwb25zZSIAEkwKD0NoZWNrUmVwb0V4aXN0cxIaLnYxLkNoZWNrUmVwb0V4aXN0c1JlcXVlc3QaGy52MS5DaGVja1JlcG9FeGlzdHNSZXNwb25zZSIAEisKB0FkZFJlcG8SEi52MS5BZGRSZXBvUmVxdWVzdBoKLnYxLkNvbmZpZyIAEjEKClJlbW92ZVJlcG8SFS52MS5SZW1vdmVSZXBvUmVxdWVzdBoKLnYxLkNvbmZpZyIAEkQKEkdldE9wZXJhdGlvbkV2ZW50cxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoSLnYxLk9wZXJhdGlvbkV2ZW50IgAwARI+Cg1HZXRPcGVyYXRpb25zEhgudjEuR2V0T3BlcmF0aW9uc1JlcXVlc3QaES52MS5PcGVyYXRpb25MaXN0IgASQwoNTGlzdFNuYXBzaG90cxIYLnYxLkxpc3RTbmFwc2hvdHNSZXF1ZXN0GhYudjEuUmVzdGljU25hcHNob3RMaXN0IgASUgoRTGlzdFNuYXBzaG90RmlsZXMSHC52MS5MaXN0U25hcHNob3RGaWxlc1JlcXVlc3QaHS52MS5MaXN0U25hcHNob3RGaWxlc1Jlc3BvbnNlIgASNQoGQmFja3VwEhEudjEuQmFja3VwUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eSIAEj8KCkRvUmVwb1Rhc2sSFS52MS5Eb1JlcG9UYXNrUmVxdWVzdBoYLnYxLlNjaGVkdWxlVGFza1Jlc3BvbnNlIgASNwoGRm9yZ2V0EhEudjEuRm9yZ2V0UmVxdWVzdBoYLnYxLlNjaGVkdWxlVGFza1Jlc3BvbnNlIgASQQoHUmVzdG9yZRIaLnYxLlJlc3RvcmVTbmFwc2hvdFJlcXVlc3QaGC52MS5TY2hlZHVsZVRhc2tSZXNwb25zZSIAEj4KBkNhbmNlbBIaLnYxLkNhbmNlbE9wZXJhdGlvblJlcXVlc3QaFi5nb29nbGUucHJvdG9idWYuRW1wdHkiABI0CgdHZXRMb2dzEhIudjEuTG9nRGF0YVJlcXVlc3QaES50eXBlcy5CeXRlc1ZhbHVlIgAwARI9CgpSdW5Db21tYW5kEhUudjEuUnVuQ29tbWFuZFJlcXVlc3QaFi52MS5SdW5Db21tYW5kUmVzcG9uc2UiABJBCg5HZXREb3dubG9hZFVSTBIZLnYxLkdldERvd25sb2FkVVJMUmVxdWVzdBoSLnR5cGVzLlN0cmluZ1ZhbHVlIgASQQoMQ2xlYXJIaXN0b3J5EhcudjEuQ2xlYXJIaXN0b3J5UmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eSIAEjsKEFBhdGhBdXRvY29tcGxldGUSEi50eXBlcy5TdHJpbmdWYWx1ZRoRLnR5cGVzLlN0cmluZ0xpc3QiABJNChNHZXRTdW1tYXJ5RGFzaGJvYXJkEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhwudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlIgASWwoUR2VuZXJhdGVQYWlyaW5nVG9rZW4SHy52MS5HZW5lcmF0ZVBhaXJpbmdUb2tlblJlcXVlc3QaIC52MS5HZW5lcmF0ZVBhaXJpbmdUb2tlblJlc3BvbnNlIgASWwoUTGlzdERvY2tlckNvbnRhaW5lcnMSHy52MS5MaXN0RG9ja2VyQ29udGFpbmVyc1JlcXVlc3QaIC52MS5MaXN0RG9ja2VyQ29udGFpbmVyc1Jlc3BvbnNlIgASRQoPR2V0Q2FwYWJpbGl0aWVzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhgudjEuQ2FwYWJpbGl0aWVzUmVzcG9uc2UiABI1CglQYXVzZVBsYW4SFC52MS5QYXVzZVBsYW5SZXF1ZXN0GhAudjEuUnVudGltZVN0YXRlIgASPQoPR2V0UnVudGltZVN0YXRlEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhAudjEuUnVudGltZVN0YXRlIgASPAoOR2V0U3RhdGVFdmVudHMSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaDi52MS5TdGF0ZUV2ZW50IgAwAUIsWipnaXRodWIuY29tL2dhcmV0aGdlb3JnZS9iYWNrcmVzdC9nZW4vZ28vdjFiBnByb3RvMw", [file_v1_config, file_v1_restic, file_v1_operations, file_types_value, file_google_protobuf_empty, file_google_api_annotations]);
++  fileDesc("ChB2MS9zZXJ2aWNlLnByb3RvEgJ2MSIvCg1CYWNrdXBSZXF1ZXN0Eg0KBXZhbHVlGAEgASgJEg8KB2RyeV9ydW4YAiABKAgiLAoUU2NoZWR1bGVUYXNrUmVzcG9uc2USFAoMb3BlcmF0aW9uX2lkGAEgASgDIr8CCgpPcFNlbGVjdG9yEgsKA2lkcxgBIAMoAxIYCgtpbnN0YW5jZV9pZBgGIAEoCUgAiAEBEiQKF29yaWdpbmFsX2luc3RhbmNlX2tleWlkGAggASgJSAGIAQESFgoJcmVwb19ndWlkGAcgASgJSAKIAQESFAoHcGxhbl9pZBgDIAEoCUgDiAEBEhgKC3NuYXBzaG90X2lkGAQgASgJSASIAQESFAoHZmxvd19pZBgFIAEoA0gFiAEBEhYKCW1vZG5vX2d0ZRgJIAEoA0gGiAEBQg4KDF9pbnN0YW5jZV9pZEIaChhfb3JpZ2luYWxfaW5zdGFuY2Vfa2V5aWRCDAoKX3JlcG9fZ3VpZEIKCghfcGxhbl9pZEIOCgxfc25hcHNob3RfaWRCCgoIX2Zsb3dfaWRCDAoKX21vZG5vX2d0ZSJkChBTZXR1cFNmdHBSZXF1ZXN0EgwKBGhvc3QYASABKAkSDAoEcG9ydBgCIAEoCRIQCgh1c2VybmFtZRgDIAEoCRIVCghwYXNzd29yZBgEIAEoCUgAiAEBQgsKCV9wYXNzd29yZCJiChFTZXR1cFNmdHBSZXNwb25zZRISCgpwdWJsaWNfa2V5GAEgASgJEhAKCGtleV9wYXRoGAIgASgJEhgKEGtub3duX2hvc3RzX3BhdGgYAyABKAkSDQoFZXJyb3IYBCABKAkiMAoWQ2hlY2tSZXBvRXhpc3RzUmVxdWVzdBIWCgRyZXBvGAEgASgLMggudjEuUmVwbyJUChdDaGVja1JlcG9FeGlzdHNSZXNwb25zZRIOCgZleGlzdHMYASABKAgSDQoFZXJyb3IYAiABKAkSGgoSaG9zdF9rZXlfdW50cnVzdGVkGAUgASgIIigKDkFkZFJlcG9SZXF1ZXN0EhYKBHJlcG8YASABKAsyCC52MS5SZXBvItIBChFEb1JlcG9UYXNrUmVxdWVzdBIPCgdyZXBvX2lkGAEgASgJEigKBHRhc2sYAiABKA4yGi52MS5Eb1JlcG9UYXNrUmVxdWVzdC5UYXNrIoEBCgRUYXNrEg0KCVRBU0tfTk9ORRAAEhgKFFRBU0tfSU5ERVhfU05BUFNIT1RTEAESDgoKVEFTS19QUlVORRACEg4KClRBU0tfQ0hFQ0sQAxIOCgpUQVNLX1NUQVRTEAQSDwoLVEFTS19VTkxPQ0sQBRIPCgtUQVNLX0ZPUkdFVBAGIkwKE0NsZWFySGlzdG9yeVJlcXVlc3QSIAoIc2VsZWN0b3IYASABKAsyDi52MS5PcFNlbGVjdG9yEhMKC29ubHlfZmFpbGVkGAIgASgIIkYKDUZvcmdldFJlcXVlc3QSDwoHcmVwb19pZBgBIAEoCRIPCgdwbGFuX2lkGAIgASgJEhMKC3NuYXBzaG90X2lkGAMgASgJIjgKFExpc3RTbmFwc2hvdHNSZXF1ZXN0Eg8KB3JlcG9faWQYASABKAkSDwoHcGxhbl9pZBgCIAEoCSJIChRHZXRPcGVyYXRpb25zUmVxdWVzdBIgCghzZWxlY3RvchgBIAEoCzIOLnYxLk9wU2VsZWN0b3ISDgoGbGFzdF9uGAIgASgDIp4BChZSZXN0b3JlU25hcHNob3RSZXF1ZXN0Eg8KB3BsYW5faWQYASABKAkSDwoHcmVwb19pZBgFIAEoCRITCgtzbmFwc2hvdF9pZBgCIAEoCRIMCgRwYXRoGAMgASgJEg4KBnRhcmdldBgEIAEoCRIcChR0b19vcmlnaW5hbF9sb2NhdGlvbhgGIAEoCBIRCglvdmVyd3JpdGUYByABKAkiTgoYTGlzdFNuYXBzaG90RmlsZXNSZXF1ZXN0Eg8KB3JlcG9faWQYASABKAkSEwoLc25hcHNob3RfaWQYAiABKAkSDAoEcGF0aBgDIAEoCSJHChlMaXN0U25hcHNob3RGaWxlc1Jlc3BvbnNlEgwKBHBhdGgYASABKAkSHAoHZW50cmllcxgCIAMoCzILLnYxLkxzRW50cnkiHQoOTG9nRGF0YVJlcXVlc3QSCwoDcmVmGAEgASgJIjkKFUdldERvd25sb2FkVVJMUmVxdWVzdBINCgVvcF9pZBgBIAEoAxIRCglmaWxlX3BhdGgYAiABKAkilgEKB0xzRW50cnkSDAoEbmFtZRgBIAEoCRIMCgR0eXBlGAIgASgJEgwKBHBhdGgYAyABKAkSCwoDdWlkGAQgASgDEgsKA2dpZBgFIAEoAxIMCgRzaXplGAYgASgDEgwKBG1vZGUYByABKAMSDQoFbXRpbWUYCCABKAkSDQoFYXRpbWUYCSABKAkSDQoFY3RpbWUYCiABKAkiNQoRUnVuQ29tbWFuZFJlcXVlc3QSDwoHcmVwb19pZBgBIAEoCRIPCgdjb21tYW5kGAIgASgJIioKElJ1bkNvbW1hbmRSZXNwb25zZRIUCgxvcGVyYXRpb25faWQYASABKAMiJAoRUmVtb3ZlUmVwb1JlcXVlc3QSDwoHcmVwb19pZBgBIAEoCSIuChZDYW5jZWxPcGVyYXRpb25SZXF1ZXN0EhQKDG9wZXJhdGlvbl9pZBgBIAEoAyKKCAoYU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlEjwKDnJlcG9fc3VtbWFyaWVzGAEgAygLMiQudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlLlN1bW1hcnkSPAoOcGxhbl9zdW1tYXJpZXMYAiADKAsyJC52MS5TdW1tYXJ5RGFzaGJvYXJkUmVzcG9uc2UuU3VtbWFyeRITCgtjb25maWdfcGF0aBgKIAEoCRIRCglkYXRhX3BhdGgYCyABKAka0gMKB1N1bW1hcnkSCgoCaWQYASABKAkSHQoVYmFja3Vwc19mYWlsZWRfMzBkYXlzGAIgASgDEiMKG2JhY2t1cHNfd2FybmluZ19sYXN0XzMwZGF5cxgDIAEoAxIjChtiYWNrdXBzX3N1Y2Nlc3NfbGFzdF8zMGRheXMYBCABKAMSIQoZYnl0ZXNfc2Nhbm5lZF9sYXN0XzMwZGF5cxgFIAEoAxIfChdieXRlc19hZGRlZF9sYXN0XzMwZGF5cxgGIAEoAxIXCg90b3RhbF9zbmFwc2hvdHMYByABKAMSGQoRYnl0ZXNfc2Nhbm5lZF9hdmcYCCABKAMSFwoPYnl0ZXNfYWRkZWRfYXZnGAkgASgDEhsKE25leHRfYmFja3VwX3RpbWVfbXMYCiABKAMSQAoOcmVjZW50X2JhY2t1cHMYCyABKAsyKC52MS5TdW1tYXJ5RGFzaGJvYXJkUmVzcG9uc2UuQmFja3VwQ2hhcnQSFwoPcHJvdGVjdGVkX2J5dGVzGAwgASgDEkkKE2hpc3RvcnlfbGFzdF8zMGRheXMYDSADKAsyLC52MS5TdW1tYXJ5RGFzaGJvYXJkUmVzcG9uc2UuRGF5U3RhdHVzQnVja2V0GoMBCgtCYWNrdXBDaGFydBIPCgdmbG93X2lkGAEgAygDEhQKDHRpbWVzdGFtcF9tcxgCIAMoAxITCgtkdXJhdGlvbl9tcxgDIAMoAxIjCgZzdGF0dXMYBCADKA4yEy52MS5PcGVyYXRpb25TdGF0dXMSEwoLYnl0ZXNfYWRkZWQYBSADKAMaqAEKD0RheVN0YXR1c0J1Y2tldBIUCgx0aW1lc3RhbXBfbXMYASABKAMSEwoLYnl0ZXNfYWRkZWQYAiABKAMSFQoNYnl0ZXNfc2Nhbm5lZBgDIAEoAxJCCg1zdGF0dXNfY291bnRzGAQgAygLMisudjEuU3VtbWFyeURhc2hib2FyZFJlc3BvbnNlLlN0YXR1c0FuZENvdW50Eg8KB292ZXJkdWUYBSABKAgaRAoOU3RhdHVzQW5kQ291bnQSDQoFY291bnQYASABKAMSIwoGc3RhdHVzGAIgASgOMhMudjEuT3BlcmF0aW9uU3RhdHVzIoIBChtHZW5lcmF0ZVBhaXJpbmdUb2tlblJlcXVlc3QSDQoFbGFiZWwYASABKAkSEwoLdHRsX3NlY29uZHMYAiABKAMSEAoIbWF4X3VzZXMYAyABKAUSLQoLcGVybWlzc2lvbnMYBCADKAsyGC52MS5NdWx0aWhvc3QuUGVybWlzc2lvbiItChxHZW5lcmF0ZVBhaXJpbmdUb2tlblJlc3BvbnNlEg0KBXRva2VuGAEgASgJIjQKG0xpc3REb2NrZXJDb250YWluZXJzUmVxdWVzdBIVCg1mb3JjZV9yZWZyZXNoGAEgASgIIp4BChxMaXN0RG9ja2VyQ29udGFpbmVyc1Jlc3BvbnNlEhEKCWF2YWlsYWJsZRgBIAEoCBINCgVlcnJvchgCIAEoCRIWCg5zZXJ2ZXJfdmVyc2lvbhgDIAEoCRInCgpjb250YWluZXJzGAQgAygLMhMudjEuRG9ja2VyQ29udGFpbmVyEhsKE2xhc3Rfc3luY2VkX3VuaXhfbXMYBSABKAMi0wEKD0RvY2tlckNvbnRhaW5lchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWltYWdlGAMgASgJEg0KBXN0YXRlGAQgASgJEg4KBnN0YXR1cxgFIAEoCRIXCg9jb21wb3NlX3Byb2plY3QYBiABKAkSFwoPY29tcG9zZV9zZXJ2aWNlGAcgASgJEhMKC2lzX2RhdGFiYXNlGAggASgIEh8KBm1vdW50cxgJIAMoCzIPLnYxLkRvY2tlck1vdW50EhAKCHBsYW5faWRzGAogAygJIsUCCgtEb2NrZXJNb3VudBIMCgR0eXBlGAEgASgJEgwKBG5hbWUYAiABKAkSDgoGc291cmNlGAMgASgJEhMKC2Rlc3RpbmF0aW9uGAQgASgJEgoKAnJ3GAUgASgIEi8KC2FjY2Vzc19tb2RlGAYgASgOMhoudjEuRG9ja2VyTW91bnQuQWNjZXNzTW9kZRIVCg1yZXNvbHZlZF9wYXRoGAcgASgJEhMKC3JlY29tbWVuZGVkGAggASgIEhMKC3NraXBfcmVhc29uGAkgASgJEhIKCm1vdW50X2hpbnQYCiABKAkiYwoKQWNjZXNzTW9kZRISCg5BQ0NFU1NfVU5LTk9XThAAEhEKDUFDQ0VTU19ESVJFQ1QQARIWChJBQ0NFU1NfTkVFRFNfTU9VTlQQAhIWChJBQ0NFU1NfVU5BVkFJTEFCTEUQAyK5AQoUQ2FwYWJpbGl0aWVzUmVzcG9uc2USNAoHZW5naW5lcxgBIAMoCzIjLnYxLkNhcGFiaWxpdGllc1Jlc3BvbnNlLkVuZ2luZUluZm8SGAoQY29uZmlnX3JlYWRfb25seRgCIAEoCBpRCgpFbmdpbmVJbmZvEh8KBmVuZ2luZRgBIAEoDjIPLnYxLlJlcG8uRW5naW5lEhEKCWF2YWlsYWJsZRgCIAEoCBIPCgd2ZXJzaW9uGAMgASgJIj0KEFBhdXNlUGxhblJlcXVlc3QSDwoHcGxhbl9pZBgBIAEoCRIYChBkdXJhdGlvbl9zZWNvbmRzGAIgASgDIusBCgxSdW50aW1lU3RhdGUSRwoVcGF1c2VkX3BsYW5zX3VudGlsX21zGAEgAygLMigudjEuUnVudGltZVN0YXRlLlBhdXNlZFBsYW5zVW50aWxNc0VudHJ5EhYKDnNlcnZlcl90aW1lX21zGAIgASgDEhcKD3NlcnZlcl90aW1lem9uZRgDIAEoCRImCh5zZXJ2ZXJfdGltZXpvbmVfb2Zmc2V0X3NlY29uZHMYBCABKAUaOQoXUGF1c2VkUGxhbnNVbnRpbE1zRW50cnkSCwoDa2V5GAEgASgJEg0KBXZhbHVlGAIgASgDOgI4ASIxCgpTdGF0ZUV2ZW50EiMKC2ludmFsaWRhdGVkGAEgAygOMg4udjEuU3RhdGVUb3BpYyqcAQoKU3RhdGVUb3BpYxIXChNTVEFURV9UT1BJQ19VTktOT1dOEAASFgoSU1RBVEVfVE9QSUNfQ09ORklHEAESHQoZU1RBVEVfVE9QSUNfUlVOVElNRV9TVEFURRACEhsKF1NUQVRFX1RPUElDX1BFRVJfU1RBVEVTEAMSIQodU1RBVEVfVE9QSUNfRE9DS0VSX0NPTlRBSU5FUlMQBDLdDQoIQmFja3Jlc3QSMQoJR2V0Q29uZmlnEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GgoudjEuQ29uZmlnIgASJQoJU2V0Q29uZmlnEgoudjEuQ29uZmlnGgoudjEuQ29uZmlnIgASOgoJU2V0dXBTZnRwEhQudjEuU2V0dXBTZnRwUmVxdWVzdBoVLnYxLlNldHVwU2Z0cFJlc3BvbnNlIgASTAoPQ2hlY2tSZXBvRXhpc3RzEhoudjEuQ2hlY2tSZXBvRXhpc3RzUmVxdWVzdBobLnYxLkNoZWNrUmVwb0V4aXN0c1Jlc3BvbnNlIgASKwoHQWRkUmVwbxISLnYxLkFkZFJlcG9SZXF1ZXN0GgoudjEuQ29uZmlnIgASMQoKUmVtb3ZlUmVwbxIVLnYxLlJlbW92ZVJlcG9SZXF1ZXN0GgoudjEuQ29uZmlnIgASRAoSR2V0T3BlcmF0aW9uRXZlbnRzEhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5GhIudjEuT3BlcmF0aW9uRXZlbnQiADABEj4KDUdldE9wZXJhdGlvbnMSGC52MS5HZXRPcGVyYXRpb25zUmVxdWVzdBoRLnYxLk9wZXJhdGlvbkxpc3QiABJDCg1MaXN0U25hcHNob3RzEhgudjEuTGlzdFNuYXBzaG90c1JlcXVlc3QaFi52MS5SZXN0aWNTbmFwc2hvdExpc3QiABJSChFMaXN0U25hcHNob3RGaWxlcxIcLnYxLkxpc3RTbmFwc2hvdEZpbGVzUmVxdWVzdBodLnYxLkxpc3RTbmFwc2hvdEZpbGVzUmVzcG9uc2UiABI1CgZCYWNrdXASES52MS5CYWNrdXBSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5IgASPwoKRG9SZXBvVGFzaxIVLnYxLkRvUmVwb1Rhc2tSZXF1ZXN0GhgudjEuU2NoZWR1bGVUYXNrUmVzcG9uc2UiABI3CgZGb3JnZXQSES52MS5Gb3JnZXRSZXF1ZXN0GhgudjEuU2NoZWR1bGVUYXNrUmVzcG9uc2UiABJBCgdSZXN0b3JlEhoudjEuUmVzdG9yZVNuYXBzaG90UmVxdWVzdBoYLnYxLlNjaGVkdWxlVGFza1Jlc3BvbnNlIgASPgoGQ2FuY2VsEhoudjEuQ2FuY2VsT3BlcmF0aW9uUmVxdWVzdBoWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eSIAEjQKB0dldExvZ3MSEi52MS5Mb2dEYXRhUmVxdWVzdBoRLnR5cGVzLkJ5dGVzVmFsdWUiADABEj0KClJ1bkNvbW1hbmQSFS52MS5SdW5Db21tYW5kUmVxdWVzdBoWLnYxLlJ1bkNvbW1hbmRSZXNwb25zZSIAEkEKDkdldERvd25sb2FkVVJMEhkudjEuR2V0RG93bmxvYWRVUkxSZXF1ZXN0GhIudHlwZXMuU3RyaW5nVmFsdWUiABJBCgxDbGVhckhpc3RvcnkSFy52MS5DbGVhckhpc3RvcnlSZXF1ZXN0GhYuZ29vZ2xlLnByb3RvYnVmLkVtcHR5IgASOwoQUGF0aEF1dG9jb21wbGV0ZRISLnR5cGVzLlN0cmluZ1ZhbHVlGhEudHlwZXMuU3RyaW5nTGlzdCIAEk0KE0dldFN1bW1hcnlEYXNoYm9hcmQSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaHC52MS5TdW1tYXJ5RGFzaGJvYXJkUmVzcG9uc2UiABJbChRHZW5lcmF0ZVBhaXJpbmdUb2tlbhIfLnYxLkdlbmVyYXRlUGFpcmluZ1Rva2VuUmVxdWVzdBogLnYxLkdlbmVyYXRlUGFpcmluZ1Rva2VuUmVzcG9uc2UiABJbChRMaXN0RG9ja2VyQ29udGFpbmVycxIfLnYxLkxpc3REb2NrZXJDb250YWluZXJzUmVxdWVzdBogLnYxLkxpc3REb2NrZXJDb250YWluZXJzUmVzcG9uc2UiABJFCg9HZXRDYXBhYmlsaXRpZXMSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaGC52MS5DYXBhYmlsaXRpZXNSZXNwb25zZSIAEjUKCVBhdXNlUGxhbhIULnYxLlBhdXNlUGxhblJlcXVlc3QaEC52MS5SdW50aW1lU3RhdGUiABI9Cg9HZXRSdW50aW1lU3RhdGUSFi5nb29nbGUucHJvdG9idWYuRW1wdHkaEC52MS5SdW50aW1lU3RhdGUiABI8Cg5HZXRTdGF0ZUV2ZW50cxIWLmdvb2dsZS5wcm90b2J1Zi5FbXB0eRoOLnYxLlN0YXRlRXZlbnQiADABQixaKmdpdGh1Yi5jb20vZ2FyZXRoZ2VvcmdlL2JhY2tyZXN0L2dlbi9nby92MWIGcHJvdG8z", [file_v1_config, file_v1_restic, file_v1_operations, file_types_value, file_google_protobuf_empty, file_google_api_annotations]);
+ 
+ /**
+  * @generated from message v1.BackupRequest
+@@ -442,6 +442,21 @@ export type RestoreSnapshotRequest = Message<"v1.RestoreSnapshotRequest"> & {
+    * @generated from field: string target = 4;
+    */
+   target: string;
++
++  /**
++   * restore the path to where it was backed up, instead of into a new folder. target must be empty.
++   *
++   * @generated from field: bool to_original_location = 6;
++   */
++  toOriginalLocation: boolean;
++
++  /**
++   * how restic handles files that already exist there: "always", "if-changed", "if-newer" or "never".
++   * Required when to_original_location is set; not used otherwise.
++   *
++   * @generated from field: string overwrite = 7;
++   */
++  overwrite: string;
+ };
+ 
+ /**
+diff --git a/webui/messages/en.json b/webui/messages/en.json
+index 2991cdc744e4716a69f2f0361e23689bc7109ad2..14728cf3a5af8016762282a7df67dfd72ab94a81 100644
+--- a/webui/messages/en.json
++++ b/webui/messages/en.json
+@@ -895,5 +895,20 @@
+   "plan_paused_toast": "Scheduled backups paused until {time}",
+   "plan_resumed_toast": "Scheduled backups resumed",
+   "plan_error_pause": "Failed to pause plan: ",
+-  "plan_error_resume": "Failed to resume plan: "
++  "plan_error_resume": "Failed to resume plan: ",
++  "snapshot_browser_restore_where": "Restore to",
++  "snapshot_browser_restore_where_new_folder": "A new folder",
++  "snapshot_browser_restore_where_original": "Original location",
++  "snapshot_browser_restore_original_explainer": "Puts {path} back where it was backed up. Files that are not in the snapshot are left alone. Choose what happens to files that already exist there.",
++  "snapshot_browser_overwrite_mode": "Existing files",
++  "snapshot_browser_overwrite_never": "Keep",
++  "snapshot_browser_overwrite_if_newer": "Replace if older",
++  "snapshot_browser_overwrite_if_changed": "Replace if changed",
++  "snapshot_browser_overwrite_always": "Always replace",
++  "snapshot_browser_overwrite_never_help": "Only missing files are restored; nothing that exists is changed.",
++  "snapshot_browser_overwrite_if_newer_help": "A file is replaced only when the snapshot's copy is newer.",
++  "snapshot_browser_overwrite_if_changed_help": "A file is replaced when its content differs from the snapshot.",
++  "snapshot_browser_overwrite_always_help": "Every file in the snapshot replaces the one on disk.",
++  "snapshot_browser_overwrite_required": "Choose what happens to existing files first.",
++  "snapshot_browser_confirm_restore_original": "Restore over the files at {path}?"
+ }
+diff --git a/webui/src/features/repositories/SnapshotBrowser.test.tsx b/webui/src/features/repositories/SnapshotBrowser.test.tsx
+index 27302489b1d11cc94d356fe9976de6341dedf513..2fe1bd6a9dc3a81fc6f74ad0e1751a1241bdc517 100644
+--- a/webui/src/features/repositories/SnapshotBrowser.test.tsx
++++ b/webui/src/features/repositories/SnapshotBrowser.test.tsx
+@@ -133,6 +133,103 @@ describe("RestoreModal & SnapshotBrowser", () => {
+     expect(getTargetInput(dialog).value).toBe("A:\\backrest-restore-abcdef12");
+   });
+ 
++  it("restores to the original location only after an overwrite mode is chosen", async () => {
++    mockBuildCfg.isWindows = false;
++    const { user } = renderWithProviders(
++      <RestoreModal
++        repoId="repo1"
++        planId="plan1"
++        snapshotId="abcdef1234567890"
++        path="/home/me/photos"
++      />,
++    );
++
++    const dialog = await screen.findByRole("dialog");
++    await user.click(
++      within(dialog).getByRole("button", {
++        name: m.snapshot_browser_restore_where_original(),
++      }),
++    );
++    expect(
++      within(dialog).queryByPlaceholderText(
++        m.snapshot_browser_restoring_to_downloads(),
++      ),
++    ).toBeNull();
++    expect(
++      within(dialog).getByText(m.snapshot_browser_overwrite_required()),
++    ).toBeTruthy();
++
++    // without a mode, nothing is sent
++    await user.click(
++      within(dialog).getByRole("button", { name: m.op_type_restore() }),
++    );
++    await user.click(
++      within(dialog).getByRole("button", {
++        name: m.snapshot_browser_confirm_restore_original({
++          path: "/home/me/photos",
++        }),
++      }),
++    );
++    expect(backrestService.restore).not.toHaveBeenCalled();
++
++    await user.click(
++      within(dialog).getByRole("button", {
++        name: m.snapshot_browser_overwrite_always(),
++      }),
++    );
++    expect(
++      within(dialog).getByText(m.snapshot_browser_overwrite_always_help()),
++    ).toBeTruthy();
++    await user.click(
++      within(dialog).getByRole("button", { name: m.op_type_restore() }),
++    );
++    await user.click(
++      within(dialog).getByRole("button", {
++        name: m.snapshot_browser_confirm_restore_original({
++          path: "/home/me/photos",
++        }),
++      }),
++    );
++
++    await waitFor(() => expect(backrestService.restore).toHaveBeenCalled());
++    expect(backrestService.restore).toHaveBeenCalledWith(
++      expect.objectContaining({
++        repoId: "repo1",
++        planId: "plan1",
++        snapshotId: "abcdef1234567890",
++        path: "/home/me/photos",
++        target: "",
++        toOriginalLocation: true,
++        overwrite: "always",
++      }),
++    );
++  });
++
++  it("does not offer the original location on Windows or for the whole snapshot", async () => {
++    mockBuildCfg.isWindows = true;
++    const { unmount } = renderWithProviders(
++      <RestoreModal repoId="repo1" snapshotId="abcdef1234567890" path="/C/data" />,
++    );
++    let dialog = await screen.findByRole("dialog");
++    expect(
++      within(dialog).queryByRole("button", {
++        name: m.snapshot_browser_restore_where_original(),
++      }),
++    ).toBeNull();
++    unmount();
++
++    mockBuildCfg.isWindows = false;
++    renderWithProviders(
++      <RestoreModal repoId="repo1" snapshotId="abcdef1234567890" path="/" />,
++    );
++    dialog = await screen.findByRole("dialog");
++    expect(
++      within(dialog).queryByRole("button", {
++        name: m.snapshot_browser_restore_where_original(),
++      }),
++    ).toBeNull();
++  });
++
+   it("preserves POSIX paths without mangling when UI_OS is unix", async () => {
+     mockBuildCfg.isWindows = false;
+     const { unmount } = renderWithProviders(
+diff --git a/webui/src/features/repositories/SnapshotBrowser.tsx b/webui/src/features/repositories/SnapshotBrowser.tsx
+index 53529207f086f077d8792b73103080bc6be55892..c7c460c41ec8d3532f034a12ff9d7ea4a4e4b851 100644
+--- a/webui/src/features/repositories/SnapshotBrowser.tsx
++++ b/webui/src/features/repositories/SnapshotBrowser.tsx
+@@ -854,12 +854,28 @@ export const RestoreModal = ({
+     return formatRestoreTargetPath(path, snapshotId, isWindows);
+   }, [path, snapshotId, isWindows]);
+   const [target, setTarget] = useState(defaultPath);
++  // restoring to the original location writes over live data, so it needs an explicit overwrite mode
++  const [where, setWhere] = useState<"new" | "original">("new");
++  const [overwrite, setOverwrite] = useState("");
++  const toOriginal = where === "original";
++  const canOriginal = !isWindows && path !== "" && path !== "/";
+ 
+   useEffect(() => {
+     setTarget(defaultPath);
+   }, [defaultPath]);
+ 
++  const overwriteHelp: Record<string, string> = {
++    never: m.snapshot_browser_overwrite_never_help(),
++    "if-newer": m.snapshot_browser_overwrite_if_newer_help(),
++    "if-changed": m.snapshot_browser_overwrite_if_changed_help(),
++    always: m.snapshot_browser_overwrite_always_help(),
++  };
++
+   const handleOk = async () => {
++    if (toOriginal && !overwrite) {
++      alerts.error(m.snapshot_browser_overwrite_required());
++      return;
++    }
+     try {
+       await backrestService.restore(
+         create(RestoreSnapshotRequestSchema, {
+@@ -867,7 +883,9 @@ export const RestoreModal = ({
+           planId,
+           snapshotId,
+           path,
+-          target,
++          ...(toOriginal
++            ? { toOriginalLocation: true, overwrite }
++            : { target }),
+         }),
+       );
+       alerts.success(m.snapshot_browser_restore_started_successfully());
+@@ -889,7 +907,11 @@ export const RestoreModal = ({
+           </Button>
+           <ConfirmButton
+             onClickAsync={handleOk}
+-            confirmTitle={m.snapshot_browser_confirm_restore()}
++            confirmTitle={
++              toOriginal
++                ? m.snapshot_browser_confirm_restore_original({ path })
++                : m.snapshot_browser_confirm_restore()
++            }
+           >
+             {m.op_type_restore()}
+           </ConfirmButton>
+@@ -897,20 +919,55 @@ export const RestoreModal = ({
+       }
+     >
+       <Stack gap={4}>
+-        <Text>
+-          {m.snapshot_browser_if_restoring_to_a_specific_path_ensure_that_the_path_does_no()}
+-        </Text>
+-        <Text>
+-          {m.snapshot_browser_you_may_set_the_path_to_an_empty_string_to_restore_to_your_d()}
+-        </Text>
+-
+-        <Field label={m.snapshot_browser_restore_to_path()}>
+-          <URIAutocomplete
+-            placeholder={m.snapshot_browser_restoring_to_downloads()}
+-            value={target}
+-            onChange={(val: string) => setTarget(val || "")}
+-          />
+-        </Field>
++        {canOriginal ? (
++          <Field label={m.snapshot_browser_restore_where()}>
++            <SegmentedControl
++              value={where}
++              onChange={(val) => setWhere(val === "original" ? "original" : "new")}
++              options={[
++                { value: "new", label: m.snapshot_browser_restore_where_new_folder() },
++                { value: "original", label: m.snapshot_browser_restore_where_original() },
++              ]}
++            />
++          </Field>
++        ) : null}
++        {toOriginal ? (
++          <>
++            <Text>{m.snapshot_browser_restore_original_explainer({ path })}</Text>
++            <Field label={m.snapshot_browser_overwrite_mode()}>
++              <SegmentedControl
++                value={overwrite}
++                onChange={setOverwrite}
++                options={[
++                  { value: "never", label: m.snapshot_browser_overwrite_never() },
++                  { value: "if-newer", label: m.snapshot_browser_overwrite_if_newer() },
++                  { value: "if-changed", label: m.snapshot_browser_overwrite_if_changed() },
++                  { value: "always", label: m.snapshot_browser_overwrite_always() },
++                ]}
++              />
++            </Field>
++            <Text color="fg.muted" fontSize="sm">
++              {overwrite ? overwriteHelp[overwrite] : m.snapshot_browser_overwrite_required()}
++            </Text>
++          </>
++        ) : (
++          <>
++            <Text>
++              {m.snapshot_browser_if_restoring_to_a_specific_path_ensure_that_the_path_does_no()}
++            </Text>
++            <Text>
++              {m.snapshot_browser_you_may_set_the_path_to_an_empty_string_to_restore_to_your_d()}
++            </Text>
++
++            <Field label={m.snapshot_browser_restore_to_path()}>
++              <URIAutocomplete
++                placeholder={m.snapshot_browser_restoring_to_downloads()}
++                value={target}
++                onChange={(val: string) => setTarget(val || "")}
++              />
++            </Field>
++          </>
++        )}
+       </Stack>
+     </FormModal>
+   );

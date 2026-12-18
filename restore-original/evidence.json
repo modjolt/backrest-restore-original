@@ -1,0 +1,16 @@
+{
+  "note": "Selected by the author for this page. A selection is not an approval: publishing needs the person's own approval of the exact plan, in their own terminal.",
+  "approved": [
+    {
+      "file": "evidence/restore-original.png",
+      "alt": "Backrest's restore dialog for a photos folder: Restore to set to Original location, Existing files set to Replace if changed, with the note that files not in the snapshot are left alone",
+      "approved": true,
+      "size": 96073,
+      "sha256": "78a3ebb9e9c76a19c76e70626bf1c3b88a4463895483129271cdf3d1835d7c90",
+      "record": {
+        "content": "0b8b94aa6e9d6ad3df9bbf415374b7ec970d7ebe1ffc3f3968a03c43e6c31524",
+        "date": "2026-12-18"
+      }
+    }
+  ]
+}
