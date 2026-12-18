@@ -1,0 +1,98 @@
+# Builds the downloads from Backrest's source and the patch in this repository, runs Backrest's tests (Go and web
+# interface) and the mod's own checks, tries each download on its own system, and only then makes the release.
+# Started by a tag, or by hand to build and try without a release.
+name: release
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  BACKREST_SHA: 528cd166e7529e32f0d82f5c1882160c52d2a082 # v1.15.1
+  RESTIC_SUM: 0ccd9fa7885074a24603b051e01bf9bd8b5e45d6a1791e9d9887e9e9372107f7 # restic_0.20.0_linux_amd64.bz2
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { path: mod, persist-credentials: false }
+      - name: Get Backrest's source, v1.15.1, by commit
+        run: |
+          git init -q app
+          git -C app fetch -q --depth 1 https://github.com/garethgeorge/backrest.git "$BACKREST_SHA"
+          git -C app checkout -q FETCH_HEAD
+          test "$(git -C app rev-parse HEAD)" = "$BACKREST_SHA"
+      - run: git -C app apply "$PWD/mod/restore-original/patch.diff"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: '24' }
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with: { go-version: '1.27.4', cache: false }
+      - name: restic 0.20.0, for the tests
+        run: |
+          curl -fsSL -o restic.bz2 https://github.com/restic/restic/releases/download/v0.20.0/restic_0.20.0_linux_amd64.bz2
+          echo "$RESTIC_SUM  restic.bz2" | sha256sum -c -
+          bunzip2 restic.bz2 && chmod +x restic && mv restic "$RUNNER_TEMP/restic"
+      - name: The web interface, with its tests
+        working-directory: app/webui
+        run: |
+          npm install -g pnpm@10.34.10
+          pnpm install --frozen-lockfile
+          pnpm test
+          pnpm run check
+          pnpm run build
+      - name: Backrest's own Go tests where the mod changes code
+        working-directory: app
+        env: { BACKREST_RESTIC_COMMAND: '${{ runner.temp }}/restic' }
+        run: go test ./internal/api/... ./internal/orchestrator/...
+      - name: Build
+        working-directory: app
+        run: |
+          mkdir ../dist
+          for t in linux/amd64 linux/arm64 linux/arm/7 darwin/arm64 darwin/amd64; do
+            IFS=/ read -r os arch arm <<< "$t"
+            name=backrest_${os}_${arch}${arm:+v$arm}
+            rm -rf out && mkdir -p out/backrest
+            CGO_ENABLED=0 GOOS=$os GOARCH=$arch GOARM=$arm go build -trimpath -o out/backrest/backrest \
+              -ldflags "-s -w -X main.version=v1.15.1-modjolt.1 -X main.commit=${BACKREST_SHA:0:8}" ./cmd/backrest
+            cp LICENSE out/backrest/
+            tar -C out -czf ../dist/$name.tar.gz backrest
+          done
+          cd ../dist && sha256sum * | tee SHA256SUMS.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        if: github.ref_type == 'tag'
+        with: { subject-path: 'dist/backrest_*' }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: dist, path: dist }
+  try:
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - run: bash build/try.sh dist
+  release:
+    if: github.ref_type == 'tag'
+    needs: try
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: dist, path: dist }
+      - run: gh release create "$TAG" dist/* --verify-tag --title "Backrest v1.15.1 with restore to the original location" --notes-file build/release-notes.md
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
